@@ -1,0 +1,1048 @@
+import * as THREE from '../../../node_modules/three/build/three.module.js';
+
+const rootEl = document.getElementById('viewer-root');
+const canvas = document.getElementById('card-canvas');
+const closeBtn = document.getElementById('close-btn');
+const hudTitle = document.getElementById('hud-title');
+
+let renderer;
+let scene;
+let camera;
+let cardGroup;
+let hitMeshes = [];
+let animatedShaders = [];
+let animFrameId = null;
+let isVisible = false;
+
+// Rotation state (radians) with framerate-independent inertia (rad/s)
+let rotY = 0;
+let rotX = 0;
+let velY = 0;
+let velX = 0;
+let lastMoveTime = 0;
+
+// Entrance shimmer animation state
+let entranceProgress = 1;
+
+// Pointer drag state
+let isPointerDown = false;
+let startedOnCard = false;
+let hasDragged = false;
+let lastPointerX = 0;
+let lastPointerY = 0;
+let downPointerX = 0;
+let downPointerY = 0;
+
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+
+const MAX_TILT_X = THREE.MathUtils.degToRad(78);
+
+function createRoundedRectShape(width, height, radius) {
+  const x = -width / 2;
+  const y = -height / 2;
+  const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+  const shape = new THREE.Shape();
+  if (r <= 0.0001) {
+    shape.moveTo(x, y);
+    shape.lineTo(x + width, y);
+    shape.lineTo(x + width, y + height);
+    shape.lineTo(x, y + height);
+    shape.closePath();
+    return shape;
+  }
+  shape.moveTo(x + r, y);
+  shape.lineTo(x + width - r, y);
+  shape.quadraticCurveTo(x + width, y, x + width, y + r);
+  shape.lineTo(x + width, y + height - r);
+  shape.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  shape.lineTo(x + r, y + height);
+  shape.quadraticCurveTo(x, y + height, x, y + height - r);
+  shape.lineTo(x, y + r);
+  shape.quadraticCurveTo(x, y, x + r, y);
+  return shape;
+}
+
+function createRectHolePath(cx, cy, width, height, radius = 0.015) {
+  const x = cx - width / 2;
+  const y = cy - height / 2;
+  const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+  const hole = new THREE.Path();
+  if (r <= 0.0001) {
+    hole.moveTo(x, y);
+    hole.lineTo(x, y + height);
+    hole.lineTo(x + width, y + height);
+    hole.lineTo(x + width, y);
+    hole.closePath();
+    return hole;
+  }
+  // Clockwise winding for hole
+  hole.moveTo(x + r, y);
+  hole.quadraticCurveTo(x, y, x, y + r);
+  hole.lineTo(x, y + height - r);
+  hole.quadraticCurveTo(x, y + height, x + r, y + height);
+  hole.lineTo(x + width - r, y + height);
+  hole.quadraticCurveTo(x + width, y + height, x + width, y + height - r);
+  hole.lineTo(x + width, y + r);
+  hole.quadraticCurveTo(x + width, y, x + width - r, y);
+  hole.closePath();
+  return hole;
+}
+
+function normalizeShapeUVs(geometry, width, height) {
+  const pos = geometry.attributes.position;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i);
+    const py = pos.getY(i);
+    uv[i * 2] = (px + width / 2) / width;
+    uv[i * 2 + 1] = (py + height / 2) / height;
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+function createSilverPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const holoIntensity = shaderCfg.holoIntensity ?? 0.92;
+  const specularIntensity = shaderCfg.specularIntensity ?? 0.85;
+  const rainbowScale = shaderCfg.rainbowScale ?? 1.15;
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uHoloIntensity: { value: holoIntensity },
+      uSpecularIntensity: { value: specularIntensity },
+      uRainbowScale: { value: rainbowScale },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uHoloIntensity;
+      uniform float uSpecularIntensity;
+      uniform float uRainbowScale;
+      uniform float uTime;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      vec3 prizmSpectrum(float t) {
+        vec3 a = vec3(0.56, 0.56, 0.60);
+        vec3 b = vec3(0.44, 0.42, 0.46);
+        vec3 c = vec3(1.0, 1.0, 1.0);
+        vec3 d = vec3(0.02, 0.33, 0.67);
+        return clamp(a + b * cos(6.2831853 * (c * t + d)), 0.0, 1.0);
+      }
+
+      float microGrain(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      void main() {
+        vec4 texSample = texture2D(uFrontMap, vUv);
+        vec3 baseColor = texSample.rgb;
+        float foilMask = texture2D(uFoilMask, vUv).r;
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.48, 0.58, 0.85));
+        vec3 L2 = normalize(vec3(0.65, -0.25, 0.72));
+        vec3 L3 = normalize(vec3(0.15, 0.82, 0.55));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        float diffuse = 0.78 + 0.24 * ndotl1 + 0.12 * ndotl2;
+        vec3 litColor = baseColor * diffuse;
+
+        vec3 R = reflect(-V, N);
+        float diagCoord = vUv.x * 0.78 + vUv.y * 0.54;
+        float tiltDrive = R.x * 0.85 - R.y * 0.62 + (1.0 - ndotv) * 0.9;
+
+        float phase1 = diagCoord * uRainbowScale + tiltDrive * 1.15;
+        vec3 rainbow1 = prizmSpectrum(phase1);
+
+        float phase2 = (vUv.x * 0.45 - vUv.y * 0.68) * uRainbowScale + tiltDrive * 1.55 + 0.35;
+        vec3 rainbow2 = prizmSpectrum(phase2);
+
+        vec3 rainbow = mix(rainbow1, rainbow2, 0.28);
+
+        float band1 = pow(clamp(sin((diagCoord * 1.7 + tiltDrive * 1.4) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 2.4);
+        float band2 = pow(max(dot(N, H1), 0.0), 4.5);
+        float band3 = pow(max(dot(N, H2), 0.0), 6.0);
+
+        float fresnel = pow(1.0 - ndotv, 2.3);
+        float tiltBoost = smoothstep(0.02, 0.42, 1.0 - ndotv) * 0.65 + 0.35;
+
+        float grain = (microGrain(floor(vUv * 420.0)) - 0.5) * 0.05;
+        float holoPower = foilMask * uHoloIntensity * (0.20 + 0.52 * band1 + 0.38 * band2 + 0.24 * band3 + 0.35 * fresnel) * tiltBoost;
+        holoPower = clamp(holoPower + grain * foilMask * 0.35, 0.0, 1.0);
+
+        vec3 vividRainbow = mix(vec3(dot(rainbow, vec3(0.333))), rainbow, 1.45);
+        vividRainbow = clamp(vividRainbow, 0.0, 1.0);
+        float tiltAngle = 1.0 - ndotv;
+        float chromaStrength = holoPower * (0.42 + 0.85 * smoothstep(0.04, 0.36, tiltAngle));
+        vec3 metallicRefract = mix(litColor * (0.68 + 0.65 * vividRainbow), 1.0 - (1.0 - litColor) * (1.0 - vividRainbow * 0.9), 0.55);
+        vec3 color = mix(litColor, metallicRefract, clamp(chromaStrength, 0.0, 0.92));
+
+        float chromeSpec = (pow(max(dot(N, H1), 0.0), 20.0) * 0.60 + pow(max(dot(N, H2), 0.0), 16.0) * 0.36 + pow(max(dot(N, H3), 0.0), 28.0) * 0.30);
+        color += mix(vec3(1.0), vividRainbow, 0.52) * chromeSpec * foilMask * uSpecularIntensity * 0.62;
+
+        float clearcoat = pow(max(dot(N, H1), 0.0), 64.0) * 0.32 + pow(max(dot(N, H3), 0.0), 80.0) * 0.16;
+        color += vec3(0.97, 0.99, 1.0) * clearcoat * uSpecularIntensity;
+
+        color += mix(vec3(0.84, 0.92, 1.0), vividRainbow, 0.35) * fresnel * (0.14 + 0.28 * foilMask);
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+  animatedShaders.push(mat);
+  return mat;
+}
+
+function createCardBackMaterial(backTex) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uBackMap: { value: backTex },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uBackMap;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vec3 baseColor = texture2D(uBackMap, vUv).rgb;
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.48, 0.58, 0.85));
+        vec3 L2 = normalize(vec3(0.65, -0.25, 0.72));
+
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+
+        vec3 H1 = normalize(L1 + V);
+
+        float diffuse = 0.80 + 0.22 * ndotl1 + 0.10 * ndotl2;
+        vec3 color = baseColor * diffuse;
+
+        float satinSpec = pow(max(dot(N, H1), 0.0), 28.0) * 0.14;
+        float fresnel = pow(1.0 - ndotv, 3.0) * 0.08;
+        color += vec3(0.98, 0.98, 1.0) * (satinSpec + fresnel);
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+}
+
+// PSA Label shader with security silver-foil lighthouse hologram glint
+function createPsaLabelMaterial(labelTex, holoRect) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: labelTex },
+      uHoloRect: { value: new THREE.Vector4(holoRect.x0, holoRect.y0, holoRect.x1, holoRect.y1) },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform vec4 uHoloRect;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      float hash21(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+
+      void main() {
+        vec3 baseColor = texture2D(uMap, vUv).rgb;
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.48, 0.58, 0.85));
+        vec3 L2 = normalize(vec3(0.65, -0.25, 0.72));
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float diffuse = 0.82 + 0.20 * ndotl1 + 0.10 * ndotl2;
+        vec3 color = baseColor * diffuse;
+
+        // Subtle metallic sparkle strictly on PSA security silver foil emblem
+        float inX = step(uHoloRect.x, vUv.x) * step(vUv.x, uHoloRect.z);
+        float inY = step(uHoloRect.y, vUv.y) * step(vUv.y, uHoloRect.w);
+        float isFoil = inX * inY;
+        if (isFoil > 0.5) {
+          float lum = dot(baseColor, vec3(0.299, 0.587, 0.114));
+          // Silver background of PSA seal (exclude dark blue/red letters)
+          float silverPart = smoothstep(0.38, 0.62, lum);
+          float sparkle = hash21(floor(vUv * vec2(260.0, 90.0)));
+          vec3 R = reflect(-V, N);
+          float angleGlint = pow(max(dot(N, H1), 0.0), 14.0) * 0.75 + pow(max(dot(N, H2), 0.0), 12.0) * 0.45;
+          float foilShimmer = silverPart * (angleGlint * (0.65 + 0.7 * sparkle) + 0.14 * sin(R.x * 8.0 + vUv.x * 24.0) * sparkle);
+          color += vec3(0.92, 0.96, 1.0) * max(foilShimmer, 0.0) * 0.65;
+        }
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+}
+
+// Translucent injection-molded crystal acrylic chassis shader (thick PSA slab body & walls)
+function createAcrylicChassisMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: true,
+    side: THREE.FrontSide,
+    uniforms: {},
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      varying vec3 vLocalPos;
+      varying vec3 vLocalNormal;
+
+      void main() {
+        vLocalPos = position;
+        vLocalNormal = normal;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      varying vec3 vLocalPos;
+      varying vec3 vLocalNormal;
+
+      float microFrost(vec2 p) {
+        return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453);
+      }
+
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.5, 0.65, 0.85));
+        vec3 L2 = normalize(vec3(0.7, -0.25, 0.68));
+        vec3 L3 = normalize(vec3(0.1, 0.88, -0.45));
+
+        float ndotv = abs(dot(N, V));
+        float fresnel = pow(1.0 - clamp(ndotv, 0.0, 1.0), 2.1);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        // Distinguish thick side walls / bevels from flat front/back faces
+        float isSideOrBevel = 1.0 - smoothstep(0.65, 0.96, abs(vLocalNormal.z));
+
+        // Subtle frosted ultrasonic weld texture around outer acrylic perimeter
+        float grain = (microFrost(floor(vLocalPos.xy * 110.0 + vLocalPos.z * 80.0)) - 0.5) * 0.07;
+
+        // Authentic crystal-clear polycarbonate / acrylic base tint (cool icy silver-grey)
+        vec3 flatBase = vec3(0.76, 0.79, 0.84);
+        vec3 edgeBase = vec3(0.84, 0.88, 0.93);
+        vec3 base = mix(flatBase, edgeBase, isSideOrBevel) + grain;
+
+        // Subtle inner molded bevel shading
+        float diff = 0.58 + 0.30 * max(dot(N, L1), 0.0) + 0.18 * max(dot(N, L2), 0.0) + 0.12 * max(dot(N, L3), 0.0);
+        vec3 color = base * diff;
+
+        // Crisp glossy acrylic specular catchlights on bevels and thick side rails
+        float spec1 = pow(max(dot(N, H1), 0.0), 42.0) * 0.95;
+        float spec2 = pow(max(dot(N, H2), 0.0), 28.0) * 0.45;
+        float spec3 = pow(max(dot(N, H3), 0.0), 36.0) * 0.40;
+        color += vec3(0.96, 0.98, 1.0) * (spec1 + spec2 + spec3);
+
+        // Internal acrylic light-piping rim glow
+        color += vec3(0.88, 0.94, 1.0) * fresnel * (0.35 + 0.40 * isSideOrBevel);
+
+        // Translucent on flat frosted frame, denser/glassier on thick side walls & grazing bevels
+        float alpha = mix(0.48, 0.78, isSideOrBevel) + fresnel * 0.24 + spec1 * 0.22;
+        alpha = clamp(alpha, 0.40, 0.94);
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), alpha);
+      }
+    `,
+  });
+}
+
+// Crystal-clear front/back acrylic glass cover plate with real 3D parallax reflections & molded PSA grooves
+function createAcrylicGlassPlateMaterial(slabCfg) {
+  const halfW = slabCfg.width / 2;
+  const halfH = slabCfg.height / 2;
+
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+    uniforms: {
+      uSlabHalfSize: { value: new THREE.Vector2(halfW, halfH) },
+      uCardBox: {
+        value: new THREE.Vector4(
+          slabCfg.cardWidth / 2,
+          slabCfg.cardHeight / 2,
+          0.0,
+          slabCfg.cardCenterY
+        ),
+      },
+      uLabelBox: {
+        value: new THREE.Vector4(
+          slabCfg.labelWidth / 2,
+          slabCfg.labelHeight / 2,
+          0.0,
+          slabCfg.labelCenterY
+        ),
+      },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec2 vLocalXY;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vLocalXY = position.xy;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec2 uSlabHalfSize;
+      uniform vec4 uCardBox;
+      uniform vec4 uLabelBox;
+
+      varying vec2 vUv;
+      varying vec2 vLocalXY;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      // Signed distance to axis-aligned box
+      float sdBox(vec2 p, vec2 b) {
+        vec2 d = abs(p) - b;
+        return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+      }
+
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.62, 0.85));
+        vec3 L2 = normalize(vec3(0.66, -0.22, 0.72));
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float fresnel = pow(1.0 - ndotv, 2.8);
+
+        // Moving diagonal studio glass sheen across the clear acrylic surface
+        vec3 R = reflect(-V, N);
+        float diag = (vUv.x * 0.85 + vUv.y * 0.55) + R.x * 0.65 - R.y * 0.45;
+        float glassStreak1 = exp(-pow((fract(diag * 0.55 + 0.15) - 0.5) * 7.5, 2.0)) * 0.24;
+        float glassStreak2 = exp(-pow((fract(diag * 0.55 + 0.58) - 0.5) * 14.0, 2.0)) * 0.14;
+        float tiltMask = smoothstep(0.03, 0.35, 1.0 - ndotv) * 0.75 + 0.25;
+
+        // Sharp acrylic specular highlight
+        float spec = pow(max(dot(N, H1), 0.0), 86.0) * 0.62 + pow(max(dot(N, H2), 0.0), 54.0) * 0.26;
+
+        // Molded PSA acrylic perimeter step-ridge & recessed window bevel lines
+        float dOuter = sdBox(vLocalXY, uSlabHalfSize - vec2(0.055));
+        float outerRidge = exp(-pow(abs(dOuter) / 0.014, 2.0)) * 0.42;
+
+        float dOuter2 = sdBox(vLocalXY, uSlabHalfSize - vec2(0.115));
+        float innerWeldLine = exp(-pow(abs(dOuter2) / 0.010, 2.0)) * 0.22;
+
+        float dCard = sdBox(vLocalXY - vec2(uCardBox.z, uCardBox.w), uCardBox.xy + vec2(0.028));
+        float cardRim = exp(-pow(abs(dCard) / 0.015, 2.0)) * 0.52;
+
+        float dLabel = sdBox(vLocalXY - vec2(uLabelBox.z, uLabelBox.w), uLabelBox.xy + vec2(0.020));
+        float labelRim = exp(-pow(abs(dLabel) / 0.013, 2.0)) * 0.44;
+
+        // Subtle horizontal divider groove between label chamber and card chamber
+        float divY = abs(vLocalXY.y - 1.33);
+        float inSlabX = step(abs(vLocalXY.x), uSlabHalfSize.x - 0.12);
+        float dividerGroove = exp(-pow(divY / 0.015, 2.0)) * inSlabX * 0.36;
+
+        float ridges = clamp(outerRidge + innerWeldLine + cardRim + labelRim + dividerGroove, 0.0, 1.0);
+        float ridgeLight = ridges * (0.48 + 0.65 * max(dot(N, H1), 0.0) + 0.45 * fresnel);
+
+        // Keep center card/label window ultra-clear so Prizm Silver holo pops cleanly!
+        float glassAlpha = 0.025 + (glassStreak1 + glassStreak2) * tiltMask + spec * 0.65 + fresnel * 0.28 + ridgeLight * 0.55;
+        glassAlpha = clamp(glassAlpha, 0.0, 0.78);
+
+        vec3 glassColor = vec3(0.93, 0.96, 1.0) * (0.85 + 0.25 * spec) + vec3(0.85, 0.92, 1.0) * ridgeLight * 0.35;
+        gl_FragColor = vec4(clamp(glassColor, 0.0, 1.0), glassAlpha);
+      }
+    `,
+  });
+}
+
+function loadTexture(loader, url) {
+  return new Promise((resolve, reject) => {
+    loader.load(
+      url,
+      (tex) => {
+        tex.colorSpace = THREE.NoColorSpace;
+        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.needsUpdate = true;
+        resolve(tex);
+      },
+      undefined,
+      reject
+    );
+  });
+}
+
+function createFallbackMaskTexture() {
+  const data = new Uint8Array([220, 220, 220, 255]);
+  const tex = new THREE.DataTexture(data, 1, 1, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createCardCore(width, height, thickness, cornerRadius, frontTex, backTex, foilMaskTex, shaderCfg) {
+  const group = new THREE.Group();
+  const shape = createRoundedRectShape(width, height, cornerRadius);
+
+  const bevelThickness = cornerRadius > 0.001 ? 0.004 : 0.002;
+  const bevelSize = cornerRadius > 0.001 ? 0.004 : 0.002;
+  const innerDepth = Math.max(0.004, thickness - bevelThickness * 2);
+
+  const edgeGeom = new THREE.ExtrudeGeometry(shape, {
+    depth: innerDepth,
+    bevelEnabled: true,
+    bevelThickness,
+    bevelSize,
+    bevelSegments: 2,
+    curveSegments: cornerRadius > 0.001 ? 12 : 1,
+  });
+  edgeGeom.translate(0, 0, -innerDepth / 2);
+
+  const edgeMat = new THREE.MeshStandardMaterial({
+    color: 0xd9dee6,
+    metalness: 0.38,
+    roughness: 0.36,
+  });
+  const edgeMesh = new THREE.Mesh(edgeGeom, edgeMat);
+
+  const frontGeom = new THREE.ShapeGeometry(shape, cornerRadius > 0.001 ? 12 : 1);
+  normalizeShapeUVs(frontGeom, width, height);
+  const frontMat = createSilverPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  const frontMesh = new THREE.Mesh(frontGeom, frontMat);
+  frontMesh.position.z = thickness / 2 + 0.0005;
+
+  const backGeom = new THREE.ShapeGeometry(shape, cornerRadius > 0.001 ? 12 : 1);
+  normalizeShapeUVs(backGeom, width, height);
+  const backMat = createCardBackMaterial(backTex);
+  const backMesh = new THREE.Mesh(backGeom, backMat);
+  backMesh.rotation.y = Math.PI;
+  backMesh.position.z = -(thickness / 2 + 0.0005);
+
+  group.add(edgeMesh, frontMesh, backMesh);
+  return { group, meshes: [edgeMesh, frontMesh, backMesh] };
+}
+
+function createPsaSlabAssembly(card, textures) {
+  const s = card.slab;
+  const root = new THREE.Group();
+  const meshes = [];
+
+  // 1. Sharp-cornered NBA card recessed inside the slab center (real 90-deg corners!)
+  const innerCard = createCardCore(
+    s.cardWidth,
+    s.cardHeight,
+    s.cardThickness,
+    0.0,
+    textures.front,
+    textures.back,
+    textures.foilMask,
+    card.shader
+  );
+  innerCard.group.position.set(0, s.cardCenterY, 0);
+  innerCard.meshes.forEach((m) => {
+    m.renderOrder = 0;
+  });
+  root.add(innerCard.group);
+  meshes.push(...innerCard.meshes);
+
+  // 2. Real PSA grading label flip recessed inside the top chamber
+  if (textures.labelFront && textures.labelBack) {
+    const labelGroup = new THREE.Group();
+    const labelEdgeGeom = new THREE.BoxGeometry(s.labelWidth, s.labelHeight, s.labelThickness);
+    const labelEdgeMat = new THREE.MeshStandardMaterial({
+      color: 0xf0f2f5,
+      roughness: 0.65,
+      metalness: 0.05,
+    });
+    const labelEdge = new THREE.Mesh(labelEdgeGeom, labelEdgeMat);
+
+    const lfGeom = new THREE.PlaneGeometry(s.labelWidth, s.labelHeight);
+    const lfMat = createPsaLabelMaterial(textures.labelFront, { x0: 0.43, y0: 0.0, x1: 0.57, y1: 0.31 });
+    const lfMesh = new THREE.Mesh(lfGeom, lfMat);
+    lfMesh.position.z = s.labelThickness / 2 + 0.0006;
+
+    const lbGeom = new THREE.PlaneGeometry(s.labelWidth, s.labelHeight);
+    const lbMat = createPsaLabelMaterial(textures.labelBack, { x0: 0.39, y0: 0.42, x1: 0.60, y1: 1.0 });
+    const lbMesh = new THREE.Mesh(lbGeom, lbMat);
+    lbMesh.rotation.y = Math.PI;
+    lbMesh.position.z = -(s.labelThickness / 2 + 0.0006);
+
+    labelGroup.add(labelEdge, lfMesh, lbMesh);
+    labelGroup.position.set(0, s.labelCenterY, 0);
+    [labelEdge, lfMesh, lbMesh].forEach((m) => {
+      m.renderOrder = 0;
+    });
+    root.add(labelGroup);
+    meshes.push(labelEdge, lfMesh, lbMesh);
+  }
+
+  // 3. Sculpted 3D translucent acrylic slab chassis (with real recessed card & label chambers)
+  const outerShape = createRoundedRectShape(s.width, s.height, s.cornerRadius);
+  const cardWellHole = createRectHolePath(0, s.cardCenterY, s.cardWidth + 0.048, s.cardHeight + 0.048, 0.012);
+  const labelWellHole = createRectHolePath(0, s.labelCenterY, s.labelWidth + 0.036, s.labelHeight + 0.036, 0.012);
+  outerShape.holes.push(cardWellHole, labelWellHole);
+
+  const bevelT = 0.009;
+  const bevelS = 0.010;
+  const coreDepth = Math.max(0.03, s.thickness - bevelT * 2);
+  const chassisGeom = new THREE.ExtrudeGeometry(outerShape, {
+    depth: coreDepth,
+    bevelEnabled: true,
+    bevelThickness: bevelT,
+    bevelSize: bevelS,
+    bevelSegments: 3,
+    curveSegments: 14,
+  });
+  chassisGeom.translate(0, 0, -coreDepth / 2);
+
+  const chassisMat = createAcrylicChassisMaterial();
+  const chassisMesh = new THREE.Mesh(chassisGeom, chassisMat);
+  chassisMesh.renderOrder = 1;
+  root.add(chassisMesh);
+  meshes.push(chassisMesh);
+
+  // Subtle translucent inner retention tabs holding the card inside the well (authentic PSA detail)
+  const tabMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe6edf6,
+    transparent: true,
+    opacity: 0.52,
+    roughness: 0.25,
+    metalness: 0.05,
+  });
+  const tabDepth = s.thickness * 0.42;
+  const horizTabGeom = new THREE.BoxGeometry(0.11, 0.022, tabDepth);
+  const vertTabGeom = new THREE.BoxGeometry(0.022, 0.11, tabDepth);
+  const halfCW = s.cardWidth / 2 + 0.012;
+  const halfCH = s.cardHeight / 2 + 0.012;
+  const tabPositions = [
+    [horizTabGeom, -0.68, s.cardCenterY + halfCH],
+    [horizTabGeom, 0.68, s.cardCenterY + halfCH],
+    [horizTabGeom, -0.68, s.cardCenterY - halfCH],
+    [horizTabGeom, 0.68, s.cardCenterY - halfCH],
+    [vertTabGeom, -halfCW, s.cardCenterY + 0.85],
+    [vertTabGeom, -halfCW, s.cardCenterY - 0.85],
+    [vertTabGeom, halfCW, s.cardCenterY + 0.85],
+    [vertTabGeom, halfCW, s.cardCenterY - 0.85],
+  ];
+  for (const [geom, tx, ty] of tabPositions) {
+    const tab = new THREE.Mesh(geom, tabMat);
+    tab.position.set(tx, ty, 0);
+    tab.renderOrder = 1;
+    root.add(tab);
+  }
+
+  // 4. Crystal-clear front & back acrylic glass plates (real 3D parallax reflections)
+  const glassShape = createRoundedRectShape(s.width + bevelS * 1.4, s.height + bevelS * 1.4, s.cornerRadius + 0.008);
+  const glassFrontGeom = new THREE.ShapeGeometry(glassShape, 14);
+  normalizeShapeUVs(glassFrontGeom, s.width + bevelS * 1.4, s.height + bevelS * 1.4);
+  const glassMat = createAcrylicGlassPlateMaterial(s);
+
+  const glassFront = new THREE.Mesh(glassFrontGeom, glassMat);
+  glassFront.position.z = s.thickness / 2 + 0.002;
+  glassFront.renderOrder = 2;
+
+  const glassBackGeom = new THREE.ShapeGeometry(glassShape, 14);
+  normalizeShapeUVs(glassBackGeom, s.width + bevelS * 1.4, s.height + bevelS * 1.4);
+  const glassBack = new THREE.Mesh(glassBackGeom, glassMat);
+  glassBack.rotation.y = Math.PI;
+  glassBack.position.z = -(s.thickness / 2 + 0.002);
+  glassBack.renderOrder = 2;
+
+  root.add(glassFront, glassBack);
+  meshes.push(glassFront, glassBack);
+
+  return { group: root, meshes };
+}
+
+function disposeObjectTree(obj) {
+  if (!obj) return;
+  obj.traverse((child) => {
+    if (child.geometry) child.geometry.dispose();
+    if (child.material) {
+      if (Array.isArray(child.material)) {
+        child.material.forEach((m) => m.dispose());
+      } else {
+        child.material.dispose();
+      }
+    }
+  });
+}
+
+async function buildCard(card) {
+  if (cardGroup) {
+    scene.remove(cardGroup);
+    disposeObjectTree(cardGroup);
+    cardGroup = null;
+  }
+  hitMeshes = [];
+  animatedShaders = [];
+
+  const loader = new THREE.TextureLoader();
+  loader.setCrossOrigin('anonymous');
+
+  const useSlab = Boolean(card.slabEnabled && card.slab);
+
+  const [frontTex, backTex, foilMaskTex, labelFrontTex, labelBackTex] = await Promise.all([
+    loadTexture(loader, card.urls.front),
+    loadTexture(loader, card.urls.back),
+    card.urls.foilMask
+      ? loadTexture(loader, card.urls.foilMask).catch(() => createFallbackMaskTexture())
+      : Promise.resolve(createFallbackMaskTexture()),
+    useSlab && card.urls.labelFront ? loadTexture(loader, card.urls.labelFront).catch(() => null) : Promise.resolve(null),
+    useSlab && card.urls.labelBack ? loadTexture(loader, card.urls.labelBack).catch(() => null) : Promise.resolve(null),
+  ]);
+
+  if (useSlab) {
+    const built = createPsaSlabAssembly(card, {
+      front: frontTex,
+      back: backTex,
+      foilMask: foilMaskTex,
+      labelFront: labelFrontTex,
+      labelBack: labelBackTex,
+    });
+    cardGroup = built.group;
+    hitMeshes = built.meshes;
+    camera.position.set(0, 0, 10.2);
+  } else {
+    const dims = card.dimensions || {};
+    const built = createCardCore(
+      dims.width ?? 2.5,
+      dims.height ?? 3.5,
+      dims.thickness ?? 0.036,
+      dims.cornerRadius ?? 0.0,
+      frontTex,
+      backTex,
+      foilMaskTex,
+      card.shader
+    );
+    cardGroup = built.group;
+    hitMeshes = built.meshes;
+    camera.position.set(0, 0, 7.6);
+  }
+
+  scene.add(cardGroup);
+  renderer.render(scene, camera);
+}
+
+function setupScene() {
+  renderer = new THREE.WebGLRenderer({
+    canvas,
+    alpha: true,
+    antialias: true,
+    powerPreference: 'high-performance',
+  });
+  renderer.setClearColor(0x000000, 0);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+  scene = new THREE.Scene();
+
+  camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 0, 10.2);
+
+  const ambient = new THREE.AmbientLight(0xffffff, 1.05);
+  scene.add(ambient);
+
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+  keyLight.position.set(-3, 4, 6);
+  scene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight(0xcbe2ff, 0.95);
+  rimLight.position.set(4, -2, 4);
+  scene.add(rimLight);
+
+  const backRim = new THREE.DirectionalLight(0xeef5ff, 0.7);
+  backRim.position.set(0, 3, -5);
+  scene.add(backRim);
+}
+
+function updatePointerNDC(e) {
+  const rect = canvas.getBoundingClientRect();
+  pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+}
+
+function isPointerOverCard(e) {
+  if (!hitMeshes.length) return false;
+  updatePointerNDC(e);
+  raycaster.setFromCamera(pointerNDC, camera);
+  return raycaster.intersectObjects(hitMeshes, false).length > 0;
+}
+
+function startRenderLoop() {
+  if (animFrameId !== null) return;
+  let lastTime = performance.now();
+
+  const tick = (now) => {
+    if (!isVisible) {
+      animFrameId = null;
+      return;
+    }
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    for (const mat of animatedShaders) {
+      if (mat.uniforms?.uTime) {
+        mat.uniforms.uTime.value = now * 0.001;
+      }
+    }
+
+    if (cardGroup) {
+      if (entranceProgress < 1) {
+        entranceProgress = Math.min(1, entranceProgress + dt * 2.4);
+        const eased = 1 - Math.pow(1 - entranceProgress, 3);
+        const scale = 0.86 + 0.14 * eased;
+        cardGroup.scale.setScalar(scale);
+        if (!isPointerDown) {
+          rotY = (1 - eased) * -0.48;
+          rotX = (1 - eased) * 0.12;
+        }
+      } else if (!isPointerDown) {
+        rotY += velY * dt;
+        rotX += velX * dt;
+        const damping = Math.exp(-6.5 * dt);
+        velY *= damping;
+        velX *= damping;
+        if (Math.abs(velY) < 0.005) velY = 0;
+        if (Math.abs(velX) < 0.005) velX = 0;
+      }
+
+      if (rotX > MAX_TILT_X) {
+        rotX = MAX_TILT_X;
+        velX = 0;
+      } else if (rotX < -MAX_TILT_X) {
+        rotX = -MAX_TILT_X;
+        velX = 0;
+      }
+
+      cardGroup.rotation.order = 'YXZ';
+      cardGroup.rotation.y = rotY;
+      cardGroup.rotation.x = rotX;
+    }
+
+    renderer.render(scene, camera);
+    animFrameId = requestAnimationFrame(tick);
+  };
+
+  animFrameId = requestAnimationFrame(tick);
+}
+
+function setViewerVisible(visible) {
+  isVisible = Boolean(visible);
+  rootEl.classList.toggle('hidden', !isVisible);
+
+  if (isVisible) {
+    rotY = -0.48;
+    rotX = 0.12;
+    velY = 0;
+    velX = 0;
+    entranceProgress = 0;
+    startRenderLoop();
+  }
+}
+
+function bindEvents() {
+  window.addEventListener('resize', () => {
+    if (!renderer || !camera) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    isPointerDown = true;
+    hasDragged = false;
+    startedOnCard = isPointerOverCard(e);
+    downPointerX = e.clientX;
+    downPointerY = e.clientY;
+    lastPointerX = e.clientX;
+    lastPointerY = e.clientY;
+    lastMoveTime = performance.now();
+
+    if (startedOnCard) {
+      entranceProgress = 1;
+      if (cardGroup) cardGroup.scale.setScalar(1);
+      velY = 0;
+      velX = 0;
+      canvas.classList.add('dragging');
+      canvas.setPointerCapture(e.pointerId);
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!isPointerDown) {
+      canvas.classList.toggle('hover-card', isPointerOverCard(e));
+      return;
+    }
+
+    const totalDist = Math.hypot(e.clientX - downPointerX, e.clientY - downPointerY);
+    if (totalDist > 4) {
+      hasDragged = true;
+    }
+
+    if (startedOnCard) {
+      const now = performance.now();
+      const dtMove = Math.max(0.008, (now - lastMoveTime) / 1000);
+      lastMoveTime = now;
+
+      const dx = e.clientX - lastPointerX;
+      const dy = e.clientY - lastPointerY;
+      const sensitivity = 0.0075;
+      const stepY = dx * sensitivity;
+      const stepX = dy * sensitivity;
+
+      rotY += stepY;
+      rotX = Math.max(-MAX_TILT_X, Math.min(MAX_TILT_X, rotX + stepX));
+
+      const instVelY = Math.max(-10, Math.min(10, stepY / dtMove));
+      const instVelX = Math.max(-6, Math.min(6, stepX / dtMove));
+      velY = velY * 0.45 + instVelY * 0.55;
+      velX = velX * 0.45 + instVelX * 0.55;
+    }
+
+    lastPointerX = e.clientX;
+    lastPointerY = e.clientY;
+  });
+
+  const endPointer = (e) => {
+    if (!isPointerDown) return;
+    const wasOnCard = startedOnCard;
+    const didDrag = hasDragged;
+    if (performance.now() - lastMoveTime > 75) {
+      velY = 0;
+      velX = 0;
+    }
+    isPointerDown = false;
+    startedOnCard = false;
+    hasDragged = false;
+    canvas.classList.remove('dragging');
+    if (e && canvas.hasPointerCapture(e.pointerId)) {
+      canvas.releasePointerCapture(e.pointerId);
+    }
+
+    if (!wasOnCard && !didDrag) {
+      window.cardPet.closeViewer();
+    }
+  };
+
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  closeBtn.addEventListener('click', () => {
+    window.cardPet.closeViewer();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      window.cardPet.closeViewer();
+    }
+  });
+
+  window.cardPet.onViewerVisibility(({ visible }) => {
+    setViewerVisible(visible);
+  });
+
+  window.cardPet.onCardUpdated(async (card) => {
+    if (!card) return;
+    hudTitle.textContent = card.title || card.name || '3D Sports Card';
+    await buildCard(card);
+  });
+}
+
+async function init() {
+  setupScene();
+  bindEvents();
+
+  const card = await window.cardPet.getActiveCard();
+  if (card) {
+    hudTitle.textContent = card.title || card.name || '3D Sports Card';
+    await buildCard(card);
+  }
+}
+
+init().catch((err) => {
+  console.error('Failed to initialize 3D card viewer:', err);
+});

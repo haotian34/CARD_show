@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' card-asset:; img-src 'self' card-asset: data:; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>3D Card Viewer</title>
+  <link rel="stylesheet" href="./viewer.css" />
+</head>
+<body>
+  <div id="viewer-root" class="hidden">
+    <canvas id="card-canvas"></canvas>
+
+    <button id="close-btn" type="button" aria-label="关闭展示" title="关闭 (ESC)">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+    </button>
+
+    <div id="card-hud">
+      <span id="hud-title">2021-22 Panini Prizm #320 Silver Prizm</span>
+      <span class="hud-sep">·</span>
+      <span class="hud-hint">拖动旋转 · 点击空白处或 ESC 关闭</span>
+    </div>
+  </div>
+
+  <script type="module" src="./viewer.js"></script>
+</body>
+</html>

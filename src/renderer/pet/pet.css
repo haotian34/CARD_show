@@ -1,0 +1,119 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+#stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  perspective: 560px;
+}
+
+#card-pet {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2.5 / 3.5;
+  max-height: 100%;
+  border-radius: 1px;
+  overflow: hidden;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+  box-shadow:
+    0 10px 22px rgba(0, 0, 0, 0.44),
+    0 2px 6px rgba(0, 0, 0, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.34);
+  background: #cfd5de;
+  will-change: transform;
+}
+
+/* PSA Slab outer silhouette */
+#card-pet.slab-mode {
+  aspect-ratio: 602 / 1018;
+  border-radius: 5px;
+  box-shadow:
+    0 12px 24px rgba(0, 0, 0, 0.48),
+    0 2px 7px rgba(0, 0, 0, 0.30),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.42),
+    0 0 0 1px rgba(220, 232, 245, 0.45);
+}
+
+#card-pet:hover {
+  box-shadow:
+    0 16px 28px rgba(0, 0, 0, 0.50),
+    0 0 18px rgba(190, 225, 255, 0.36),
+    0 0 0 1.2px rgba(255, 255, 255, 0.68);
+}
+
+#card-pet.dragging {
+  cursor: grabbing;
+  transition: box-shadow 0.15s ease;
+  transform: scale(1.03);
+}
+
+#card-pet.viewer-open {
+  box-shadow:
+    0 12px 26px rgba(0, 0, 0, 0.46),
+    0 0 16px rgba(215, 238, 255, 0.64),
+    0 0 0 1.5px rgba(255, 255, 255, 0.86);
+}
+
+#card-front {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.prizm-sheen {
+  position: absolute;
+  inset: -40%;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: color-dodge;
+  background: linear-gradient(
+    118deg,
+    transparent 24%,
+    rgba(255, 110, 195, 0.28) 37%,
+    rgba(255, 240, 130, 0.30) 45%,
+    rgba(110, 250, 230, 0.32) 53%,
+    rgba(130, 170, 255, 0.30) 61%,
+    transparent 74%
+  );
+  transform: translate(var(--sheen-x, 0%), var(--sheen-y, 0%));
+  transition: opacity 0.25s ease;
+}
+
+#card-pet:hover .prizm-sheen {
+  opacity: 0.72;
+}
+
+.chrome-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(255, 255, 255, 0.0) 32%,
+    rgba(255, 255, 255, 0.0) 68%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+}

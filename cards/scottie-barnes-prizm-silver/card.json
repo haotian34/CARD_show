@@ -1,0 +1,52 @@
+{
+  "id": "scottie-barnes-prizm-silver",
+  "name": "Scottie Barnes",
+  "title": "2021-22 Panini Prizm #320 Silver Prizm RC · PSA 9",
+  "team": "Toronto Raptors",
+  "year": "2021-22",
+  "set": "Panini Prizm",
+  "cardNumber": "#320",
+  "parallel": "silver_prizm",
+  "rookie": true,
+  "grade": {
+    "company": "PSA",
+    "score": "MINT 9",
+    "cert": "81858845"
+  },
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png",
+    "slabFront": "slab_front.png",
+    "labelFront": "label_front.png",
+    "labelBack": "label_back.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.036,
+    "cornerRadius": 0.0
+  },
+  "slab": {
+    "enabledByDefault": true,
+    "width": 2.94,
+    "height": 4.95,
+    "thickness": 0.14,
+    "cornerRadius": 0.085,
+    "cardWidth": 2.30,
+    "cardHeight": 3.21,
+    "cardThickness": 0.022,
+    "cardCenterY": -0.46,
+    "labelWidth": 2.52,
+    "labelHeight": 0.74,
+    "labelThickness": 0.010,
+    "labelCenterY": 1.90
+  },
+  "shader": {
+    "type": "silver_prizm",
+    "holoIntensity": 0.92,
+    "specularIntensity": 0.85,
+    "rainbowScale": 1.15,
+    "metalness": 0.35
+  }
+}

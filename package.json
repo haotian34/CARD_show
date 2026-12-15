@@ -1,0 +1,15 @@
+{
+  "name": "card-pet",
+  "version": "0.1.0",
+  "description": "3D Sports Card Desktop Pet with Silver Prizm Holo Shader",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "node -e \"const {spawn}=require('child_process');const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const p=spawn(require('electron'),['.'],{stdio:'inherit',env});p.on('close',c=>process.exit(c||0));\""
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0"
+  }
+}
