@@ -63,7 +63,7 @@ body {
 #card-pet.dragging {
   cursor: grabbing;
   transition: box-shadow 0.15s ease;
-  transform: scale(1.03);
+  transform: none;
 }
 
 #card-pet.viewer-open {

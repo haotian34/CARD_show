@@ -8,14 +8,14 @@ const CARDS_DIR = path.join(PROJECT_ROOT, 'cards');
 const DEFAULT_CARD_ID = 'scottie-barnes-prizm-silver';
 
 const PET_SIZES_RAW = {
-  small: { width: 124, height: 162 },
-  medium: { width: 152, height: 198 },
-  large: { width: 186, height: 242 },
+  small: { width: 124, height: 164 },
+  medium: { width: 152, height: 200 },
+  large: { width: 184, height: 240 },
 };
 
 const PET_SIZES_SLAB = {
   small: { width: 112, height: 184 },
-  medium: { width: 136, height: 222 },
+  medium: { width: 136, height: 224 },
   large: { width: 164, height: 268 },
 };
 
@@ -153,6 +153,10 @@ function createPetWindow() {
     y: pos.y,
     width: size.width,
     height: size.height,
+    minWidth: size.width,
+    maxWidth: size.width,
+    minHeight: size.height,
+    maxHeight: size.height,
     transparent: true,
     frame: false,
     resizable: false,
@@ -277,7 +281,11 @@ function resizePetWindow(sizeKey = prefs.petSize, slabEnabled = prefs.slabEnable
   prefs.petY = clamped.y;
   savePrefs();
 
+  petWin.setMinimumSize(1, 1);
+  petWin.setMaximumSize(10000, 10000);
   petWin.setBounds({ x: clamped.x, y: clamped.y, width: next.width, height: next.height });
+  petWin.setMinimumSize(next.width, next.height);
+  petWin.setMaximumSize(next.width, next.height);
 }
 
 function setSlabEnabled(enabled) {
@@ -351,7 +359,7 @@ function buildContextMenu() {
         prefs.petX = pos.x;
         prefs.petY = pos.y;
         savePrefs();
-        petWin.setPosition(pos.x, pos.y);
+        petWin.setBounds({ x: pos.x, y: pos.y, width: size.width, height: size.height });
       },
     },
     { type: 'separator' },
@@ -403,16 +411,27 @@ function registerIpc() {
 
   ipcMain.on('pet:drag-move', (_event, { x, y }) => {
     if (!petWin || petWin.isDestroyed()) return;
-    petWin.setPosition(Math.round(x), Math.round(y), false);
+    const size = getPetSizeDimensions();
+    // Use setBounds with explicit fixed width/height to avoid Electron's Windows fractional-DPI setPosition() growth bug
+    petWin.setBounds({
+      x: Math.round(x),
+      y: Math.round(y),
+      width: size.width,
+      height: size.height,
+    });
   });
 
   ipcMain.on('pet:drag-end', () => {
     if (!petWin || petWin.isDestroyed()) return;
+    const size = getPetSizeDimensions();
     const b = petWin.getBounds();
-    const clamped = clampToDisplays(b.x, b.y, b.width, b.height);
-    if (clamped.x !== b.x || clamped.y !== b.y) {
-      petWin.setPosition(clamped.x, clamped.y, false);
-    }
+    const clamped = clampToDisplays(b.x, b.y, size.width, size.height);
+    petWin.setBounds({
+      x: clamped.x,
+      y: clamped.y,
+      width: size.width,
+      height: size.height,
+    });
     prefs.petX = clamped.x;
     prefs.petY = clamped.y;
     savePrefs();
