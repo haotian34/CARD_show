@@ -1,6 +1,6 @@
 # 球星卡show (CARD_show)
 
-基于 **Electron + Three.js** 打造的 Windows 3D 球星卡桌面展示桌宠，首个示例卡片为 **2021-22 Panini Prizm #320 Scottie Barnes RC 正银折 (Silver Prizm) · PSA MINT 9**。
+基于 **Electron + Three.js** 打造的 Windows 3D 球星卡桌面展示桌宠。
 
 ## 当前功能
 
