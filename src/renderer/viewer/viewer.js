@@ -961,9 +961,9 @@ function createStainlessSteelFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}
       }
 
       float brushedSteelGrain(vec2 uv) {
-        // Fine horizontal hairline brushed stainless steel streaks
-        float row1 = hash11(floor(uv.y * 560.0));
-        float row2 = hash11(floor(uv.y * 280.0 + uv.x * 18.0));
+        // Ultra-fine hairline brushed stainless steel streaks (preserves HD 1280x1792 sharpness)
+        float row1 = hash11(floor(uv.y * 1120.0));
+        float row2 = hash11(floor(uv.y * 620.0 + uv.x * 24.0));
         return (row1 * 0.65 + row2 * 0.35 - 0.5);
       }
 
@@ -1000,8 +1000,8 @@ function createStainlessSteelFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}
         vec3 H3 = normalize(L3 + V);
 
         float grain = brushedSteelGrain(vUv);
-        float diffuse = 0.74 + 0.22 * ndotl1 + 0.06 * ndotl2;
-        vec3 litColor = baseColor * (diffuse + grain * 0.055 * metalMask);
+        float diffuse = 0.78 + 0.18 * ndotl1 + 0.06 * ndotl2;
+        vec3 litColor = baseColor * (diffuse + grain * 0.022 * metalMask);
 
         vec3 R = reflect(-V, N);
         float tiltAngle = 1.0 - ndotv;
@@ -1012,20 +1012,22 @@ function createStainlessSteelFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}
         float steelBand1 = exp(-pow((fract(sweepCoord * 0.55 + 0.20) - 0.5) * 4.6, 2.0));
         float steelBand2 = exp(-pow((fract(sweepCoord * 0.55 + 0.68) - 0.5) * 7.2, 2.0)) * 0.62;
 
-        float aniso1 = anisoSteelSpec(N, T, H1, 22.0) * 0.95;
-        float aniso2 = anisoSteelSpec(N, T, H2, 18.0) * 0.68;
-        float aniso3 = anisoSteelSpec(N, T, H3, 28.0) * 0.45;
-        float metalEnergy = (0.48 * (steelBand1 + steelBand2) + 0.72 * (aniso1 + aniso2 + aniso3)) * (0.90 + 0.24 * grain);
+        float aniso1 = anisoSteelSpec(N, T, H1, 24.0) * 0.95;
+        float aniso2 = anisoSteelSpec(N, T, H2, 20.0) * 0.68;
+        float aniso3 = anisoSteelSpec(N, T, H3, 30.0) * 0.45;
+        float metalEnergy = (0.48 * (steelBand1 + steelBand2) + 0.72 * (aniso1 + aniso2 + aniso3)) * (0.94 + 0.14 * grain);
 
-        // Anodized royal-violet/magenta sheen on purple steel vs cool platinum-silver sheen on raw steel
+        // Jewel-deep anodized royal-violet sheen on purple steel (never chalky pastel!) vs cool platinum-silver sheen on raw steel
         vec3 rawSilverSheen = vec3(0.92, 0.96, 1.0);
-        vec3 purpleSteelSheen = mix(vec3(0.84, 0.36, 1.0), vec3(1.0, 0.86, 1.0), clamp(steelBand1 * 0.75 + aniso1 * 0.5, 0.0, 1.0));
+        float purplePeak = pow(clamp(steelBand1 * 0.72 + aniso1 * 0.55, 0.0, 1.0), 2.3);
+        vec3 purpleSteelSheen = mix(vec3(0.66, 0.10, 0.98), vec3(0.94, 0.38, 1.0), clamp(steelBand1 * 0.75 + aniso1 * 0.5, 0.0, 1.0));
+        purpleSteelSheen = mix(purpleSteelSheen, vec3(1.0, 0.76, 1.0), purplePeak * 0.52);
         vec3 sheenTint = mix(rawSilverSheen, purpleSteelSheen, purpleMask);
 
-        vec3 color = litColor + sheenTint * metalEnergy * metalMask * uMetalIntensity * (0.08 + 0.92 * tiltBoost) * 0.56;
+        vec3 color = litColor + sheenTint * metalEnergy * metalMask * uMetalIntensity * (0.04 + 0.96 * tiltBoost) * 0.54;
 
-        // Sharp metallic grazing rim reflection
-        color += mix(vec3(0.82, 0.88, 0.96), vec3(0.90, 0.55, 1.0), purpleMask) * fresnel * (0.03 + 0.32 * metalMask);
+        // Crisp metallic grazing rim reflection (deep anodized royal violet on purple steel)
+        color += mix(vec3(0.82, 0.88, 0.96), vec3(0.78, 0.28, 1.0), purpleMask) * fresnel * (0.03 + 0.30 * metalMask);
 
         // Subtle crisp glossy sheen on blue Sharpie on-card autograph strokes
         float inkSpec = (pow(max(dot(N, H1), 0.0), 68.0) * 0.85 + pow(max(dot(N, H3), 0.0), 84.0) * 0.45) * uInkGloss * tiltBoost;
@@ -1114,14 +1116,14 @@ function createCardBackMaterial(backTex, shaderCfg = {}) {
 
         if (uSteelBack > 0.5) {
           float lum = dot(baseColor, vec3(0.299, 0.587, 0.114));
-          float steelArea = smoothstep(0.28, 0.62, lum);
-          float grain = hash11(floor(vUv.y * 540.0)) - 0.5;
+          float steelArea = smoothstep(0.32, 0.66, lum);
+          float grain = hash11(floor(vUv.y * 1080.0)) - 0.5;
           float tilt = smoothstep(0.02, 0.32, 1.0 - ndotv);
           vec3 R = reflect(-V, N);
           float sweep = exp(-pow((fract((vUv.x * 0.78 + vUv.y * 0.45 + R.x * 1.25 - R.y * 0.60) * 0.55 + 0.25) - 0.5) * 4.8, 2.0));
-          float metalSpec = (pow(max(dot(N, H1), 0.0), 20.0) * 0.75 + pow(max(dot(N, H2), 0.0), 18.0) * 0.50 + sweep * 0.55) * (0.90 + 0.22 * grain);
-          color += baseColor * grain * 0.04 * steelArea;
-          color += vec3(0.92, 0.96, 1.0) * metalSpec * steelArea * (0.08 + 0.92 * tilt) * 0.36;
+          float metalSpec = (pow(max(dot(N, H1), 0.0), 22.0) * 0.75 + pow(max(dot(N, H2), 0.0), 20.0) * 0.50 + sweep * 0.55) * (0.94 + 0.14 * grain);
+          color += baseColor * grain * 0.018 * steelArea;
+          color += vec3(0.92, 0.96, 1.0) * metalSpec * steelArea * (0.06 + 0.94 * tilt) * 0.36;
           color += vec3(0.86, 0.92, 0.98) * pow(1.0 - ndotv, 2.6) * (0.04 + 0.22 * steelArea);
         } else {
           float satinSpec = pow(max(dot(N, H1), 0.0), 42.0) * 0.12;
