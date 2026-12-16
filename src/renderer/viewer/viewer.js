@@ -305,11 +305,13 @@ function createRedCrackedIceFrontMaterial(frontTex, foilMaskTex, shaderCfg = {})
         return vec3(bestId, edge);
       }
 
-      // Ruby-crimson / molten-gold / prismatic cracked ice spectrum
+      // Deep fiery crimson-ruby & golden-orange Cracked Ice spectrum (zero pale milky tones!)
       vec3 redIceSpectrum(float t) {
-        vec3 baseRuby = vec3(1.0, 0.22, 0.16);
-        vec3 prism = clamp(vec3(0.62, 0.48, 0.52) + vec3(0.42, 0.45, 0.48) * cos(6.2831853 * (t + vec3(0.0, 0.22, 0.56))), 0.0, 1.0);
-        return mix(baseRuby, prism, 0.58);
+        vec3 deepRuby = vec3(1.0, 0.10, 0.08);
+        vec3 fieryGold = vec3(1.0, 0.56, 0.12);
+        vec3 prism = clamp(vec3(0.55, 0.25, 0.35) + vec3(0.45, 0.42, 0.50) * cos(6.2831853 * (t + vec3(0.0, 0.18, 0.58))), 0.0, 1.0);
+        vec3 warm = mix(deepRuby, fieryGold, 0.5 + 0.5 * sin(t * 6.2831853));
+        return mix(warm, prism, 0.32);
       }
 
       void main() {
@@ -326,13 +328,16 @@ function createRedCrackedIceFrontMaterial(frontTex, foilMaskTex, shaderCfg = {})
         vec3 L3 = normalize(vec3(0.10, 0.85, 0.52));
 
         float ndotv = clamp(dot(N, V), 0.0, 1.0);
-        float fresnel = pow(1.0 - ndotv, 2.4);
+        float fresnel = pow(1.0 - ndotv, 2.8);
 
         vec3 H1 = normalize(L1 + V);
         vec3 H2 = normalize(L2 + V);
         vec3 H3 = normalize(L3 + V);
 
-        float diffuse = 0.82 + 0.22 * max(dot(N, L1), 0.0) + 0.10 * max(dot(N, L2), 0.0);
+        // Preserve 100% original rich blacks & fiery red head-on (no milky diffuse lift!)
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float diffuse = 0.72 + 0.24 * ndotl1 + 0.08 * ndotl2;
         vec3 litColor = baseColor * diffuse;
 
         // Layer 1 (large shattered ice shards) + Layer 2 (finer crystal sub-facets)
@@ -342,54 +347,48 @@ function createRedCrackedIceFrontMaterial(frontTex, foilMaskTex, shaderCfg = {})
         vec2 rndA = hash22(cellA.xy + 11.7);
         vec2 rndB = hash22(cellB.xy + 53.3);
 
-        // Per-shard tilted facet normals -> each shard catches light at its own angle!
-        vec2 tiltA = (rndA - 0.5) * 0.92;
-        vec2 tiltB = (rndB - 0.5) * 0.75;
+        vec2 tiltA = (rndA - 0.5) * 0.96;
+        vec2 tiltB = (rndB - 0.5) * 0.78;
         vec3 facetNA = normalize(N + T * tiltA.x + B * tiltA.y);
         vec3 facetNB = normalize(N + T * tiltB.x + B * tiltB.y);
 
-        // Crisp shard flashes as you rotate the card
-        float flashA1 = pow(max(dot(facetNA, H1), 0.0), 16.0);
-        float flashA2 = pow(max(dot(facetNA, H2), 0.0), 14.0);
-        float flashA3 = pow(max(dot(facetNA, H3), 0.0), 18.0);
-        float flashA = flashA1 * 1.05 + flashA2 * 0.78 + flashA3 * 0.55;
+        // High-contrast crisp shard flashes ONLY where shard normals catch spotlights (no foggy veil!)
+        float flashA = pow(max(dot(facetNA, H1), 0.0), 26.0) * 1.15
+                     + pow(max(dot(facetNA, H2), 0.0), 22.0) * 0.85
+                     + pow(max(dot(facetNA, H3), 0.0), 28.0) * 0.55;
+        float flashB = pow(max(dot(facetNB, H1), 0.0), 32.0) * 0.75
+                     + pow(max(dot(facetNB, H2), 0.0), 26.0) * 0.55;
 
-        float flashB = pow(max(dot(facetNB, H1), 0.0), 22.0) * 0.70 + pow(max(dot(facetNB, H2), 0.0), 18.0) * 0.55;
+        // Sharp crystalline edge glint ONLY on actively flashing shards when tilted
+        float crackEdge = (1.0 - smoothstep(0.0, 0.042, cellA.z)) * 0.65;
 
-        // Sharp crystalline edge glint along shard boundaries
-        float crackEdge = (1.0 - smoothstep(0.0, 0.055, cellA.z)) * 0.55 + (1.0 - smoothstep(0.0, 0.05, cellB.z)) * 0.30;
-
-        // Per-shard prismatic color shift driven by view reflection + shard ID
         vec3 R = reflect(-V, facetNA);
         float shardPhase = rndA.x * 1.4 + (R.x * 0.9 - R.y * 0.65) * uRainbowScale + vUv.y * 0.45;
         vec3 shardColorA = redIceSpectrum(shardPhase);
         vec3 shardColorB = redIceSpectrum(rndB.y * 1.5 + R.x * 1.2 + 0.35);
 
-        // Subtle head-on ruby luster, rich faceted crystal flashes as you tilt!
+        // Head-on: 0% fog, crystal-clear original photo! Tilted: vivid ruby/gold Cracked Ice fire!
         float tiltAngle = 1.0 - ndotv;
-        float tiltBoost = 0.16 + 0.84 * smoothstep(0.05, 0.40, tiltAngle);
+        float tiltBoost = smoothstep(0.02, 0.34, tiltAngle);
         float lum = dot(baseColor, vec3(0.299, 0.587, 0.114));
-        // Protect bright white lettering (CONTENDERS OPTIC / GIANNIS ANTETOKOUNMPO) from blowing out
-        float textProtect = 1.0 - 0.72 * smoothstep(0.68, 0.90, lum);
-        float darkBoost = (0.68 + 0.48 * (1.0 - lum)) * textProtect;
+        float textProtect = 1.0 - 0.78 * smoothstep(0.70, 0.92, lum);
 
-        vec3 iceGlow = (shardColorA * flashA + shardColorB * flashB * 0.65) * foilMask * uHoloIntensity * tiltBoost * darkBoost;
-        vec3 edgeSparkle = mix(vec3(1.0, 0.38, 0.26), shardColorA, 0.45) * crackEdge * (0.14 + 0.50 * (flashA + fresnel)) * foilMask * uHoloIntensity * textProtect * 0.34;
+        // Pure additive metallic shard fire (never lifts unlit dark background pixels -> zero fog!)
+        vec3 shardFire = (shardColorA * flashA + shardColorB * flashB * 0.68) * foilMask * uHoloIntensity * (0.12 + 0.88 * tiltBoost) * textProtect;
+        vec3 edgeGlint = shardColorA * crackEdge * flashA * foilMask * uHoloIntensity * tiltBoost * textProtect * 0.55;
 
-        // Metallic screen-tint blend so facets look like embedded opti-chrome foil rather than white stickers
-        vec3 screenGlow = 1.0 - (1.0 - litColor) * (1.0 - clamp(iceGlow * 0.58, 0.0, 0.78));
-        vec3 color = mix(litColor, screenGlow, 0.82) + edgeSparkle;
+        vec3 color = litColor + shardFire * 0.72 + edgeGlint;
 
-        // Controlled ruby/gold specular pinpoints on angled shards
-        float hotSpark = pow(max(dot(facetNA, H1), 0.0), 56.0) * 0.62 + pow(max(dot(facetNB, H2), 0.0), 48.0) * 0.42;
-        color += mix(vec3(1.0, 0.72, 0.58), shardColorA, 0.45) * hotSpark * foilMask * uSpecularIntensity * tiltBoost * textProtect * 0.48;
+        // Crisp pinpoint ruby-gold specular spark on peak tilted crystal shards
+        float hotSpark = pow(max(dot(facetNA, H1), 0.0), 64.0) * 0.75 + pow(max(dot(facetNB, H2), 0.0), 54.0) * 0.48;
+        color += mix(vec3(1.0, 0.62, 0.36), vec3(1.0, 0.92, 0.85), 0.45) * hotSpark * foilMask * uSpecularIntensity * tiltBoost * textProtect * 0.58;
 
-        // Global glossy Contenders Optic clearcoat laminate highlight (keeps Giannis crisp and glossy)
-        float clearcoat = pow(max(dot(N, H1), 0.0), 68.0) * 0.28 + pow(max(dot(N, H3), 0.0), 84.0) * 0.14;
-        color += vec3(1.0, 0.96, 0.96) * clearcoat * uSpecularIntensity;
+        // Tight opti-chrome gloss highlight (keeps blacks deep, only glints at specular angle)
+        float clearcoat = pow(max(dot(N, H1), 0.0), 96.0) * 0.24 + pow(max(dot(N, H3), 0.0), 110.0) * 0.12;
+        color += vec3(1.0, 0.95, 0.95) * clearcoat * uSpecularIntensity * tiltBoost;
 
-        // Warm red-ruby Fresnel edge sheen
-        color += vec3(1.0, 0.36, 0.28) * fresnel * (0.10 + 0.26 * foilMask);
+        // Rich ruby rim catchlight only at grazing angles
+        color += vec3(1.0, 0.18, 0.12) * fresnel * (0.08 + 0.26 * foilMask);
 
         gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
       }
@@ -445,11 +444,11 @@ function createCardBackMaterial(backTex) {
 
         vec3 H1 = normalize(L1 + V);
 
-        float diffuse = 0.80 + 0.22 * ndotl1 + 0.10 * ndotl2;
+        float diffuse = 0.74 + 0.22 * ndotl1 + 0.08 * ndotl2;
         vec3 color = baseColor * diffuse;
 
-        float satinSpec = pow(max(dot(N, H1), 0.0), 28.0) * 0.16;
-        float fresnel = pow(1.0 - ndotv, 3.0) * 0.08;
+        float satinSpec = pow(max(dot(N, H1), 0.0), 42.0) * 0.12;
+        float fresnel = pow(1.0 - ndotv, 3.4) * 0.06;
         color += vec3(0.98, 0.98, 1.0) * (satinSpec + fresnel);
 
         gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
