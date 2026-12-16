@@ -13,10 +13,22 @@ const PET_SIZES_RAW = {
   large: { width: 184, height: 248 },
 };
 
+const PET_SIZES_LANDSCAPE = {
+  small: { width: 164, height: 124 },
+  medium: { width: 192, height: 144 },
+  large: { width: 248, height: 184 },
+};
+
 const PET_SIZES_SLAB = {
   small: { width: 112, height: 184 },
   medium: { width: 136, height: 224 },
   large: { width: 164, height: 268 },
+};
+
+const PET_SIZES_LANDSCAPE_SLAB = {
+  small: { width: 176, height: 128 },
+  medium: { width: 208, height: 148 },
+  large: { width: 264, height: 188 },
 };
 
 protocol.registerSchemesAsPrivileged([
@@ -84,6 +96,7 @@ function listCardIds() {
 
 function isSlabEnabledForCard(rawCard) {
   if (!rawCard || !rawCard.slab) return false;
+  if (rawCard.slab.toggleable === false) return true;
   if (Object.prototype.hasOwnProperty.call(prefs.slabOverrides, rawCard.id)) {
     return Boolean(prefs.slabOverrides[rawCard.id]);
   }
@@ -134,9 +147,26 @@ function getActiveCard() {
   return card;
 }
 
-function getPetSizeDimensions(sizeKey = prefs.petSize, slabEnabled = null) {
-  const useSlab = slabEnabled !== null ? Boolean(slabEnabled) : Boolean(getActiveCard()?.slabEnabled);
-  const table = useSlab ? PET_SIZES_SLAB : PET_SIZES_RAW;
+function isLandscapeCard(card) {
+  const s = card?.slab;
+  if (card?.slabEnabled && s && s.width && s.height) {
+    return Number(s.width) > Number(s.height);
+  }
+  const dims = card?.dimensions;
+  return Boolean(dims && Number(dims.width) > Number(dims.height));
+}
+
+function getPetSizeDimensions(sizeKey = prefs.petSize, slabEnabled = null, landscape = null) {
+  const active = getActiveCard();
+  const useSlab = slabEnabled !== null ? Boolean(slabEnabled) : Boolean(active?.slabEnabled);
+  const useLandscape = landscape !== null ? Boolean(landscape) : isLandscapeCard(active);
+  const table = useSlab
+    ? useLandscape
+      ? PET_SIZES_LANDSCAPE_SLAB
+      : PET_SIZES_SLAB
+    : useLandscape
+      ? PET_SIZES_LANDSCAPE
+      : PET_SIZES_RAW;
   return table[sizeKey] || table.medium;
 }
 
@@ -391,10 +421,10 @@ function toggleViewer() {
   }
 }
 
-function resizePetWindow(sizeKey = prefs.petSize, slabEnabled = null) {
+function resizePetWindow(sizeKey = prefs.petSize, slabEnabled = null, landscape = null) {
   if (!petWin || petWin.isDestroyed()) return;
   const oldBounds = petWin.getBounds();
-  const next = getPetSizeDimensions(sizeKey, slabEnabled);
+  const next = getPetSizeDimensions(sizeKey, slabEnabled, landscape);
   const centerX = oldBounds.x + oldBounds.width / 2;
   const centerY = oldBounds.y + oldBounds.height / 2;
   const clamped = clampToDisplays(
@@ -436,7 +466,7 @@ function updateTrayForCard(card) {
 function broadcastActiveCard() {
   const updated = getActiveCard();
   if (!updated) return;
-  resizePetWindow(prefs.petSize, updated.slabEnabled);
+  resizePetWindow(prefs.petSize, updated.slabEnabled, isLandscapeCard(updated));
   updateTrayForCard(updated);
 
   if (petWin && !petWin.isDestroyed()) {
@@ -461,7 +491,7 @@ function selectActiveCard(cardId) {
 
 function setSlabEnabled(enabled) {
   const card = getActiveCard();
-  if (!card || !card.hasSlab) return;
+  if (!card || !card.hasSlab || card.slab?.toggleable === false) return;
   prefs.slabOverrides[card.id] = Boolean(enabled);
   savePrefs();
   broadcastActiveCard();
@@ -481,7 +511,7 @@ function buildContextMenu() {
     { type: 'separator' },
   ];
 
-  if (card?.hasSlab) {
+  if (card?.hasSlab && card.slab?.toggleable !== false) {
     template.push({
       label: 'PSA 评级壳（带壳）',
       type: 'checkbox',

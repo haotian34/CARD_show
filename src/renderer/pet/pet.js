@@ -131,8 +131,13 @@ function loadAndRenderCardImage(srcUrl, altText) {
 function applyCardVisual(card) {
   if (!card) return;
   const useSlab = Boolean(card.slabEnabled && card.urls?.slabFront);
-  const isBaseCard = card.shader?.type === 'base_card';
-  petEl.classList.toggle('slab-mode', useSlab);
+  const isLandscapeDims = Boolean(card.dimensions && Number(card.dimensions.width) > Number(card.dimensions.height));
+  const isLandscapeSlab = useSlab && Boolean(card.slab && Number(card.slab.width) > Number(card.slab.height));
+  const isLandscape = !useSlab && isLandscapeDims;
+  const isBaseCard = card.shader?.type === 'base_card' || card.shader?.type === 'national_treasures_patch';
+  petEl.classList.toggle('slab-mode', useSlab && !isLandscapeSlab);
+  petEl.classList.toggle('landscape-slab-mode', isLandscapeSlab);
+  petEl.classList.toggle('landscape-mode', isLandscape);
   petEl.classList.toggle('no-refract', isBaseCard);
   const srcUrl = useSlab ? card.urls.slabFront : card.urls.front;
   const altText = card.title || card.name || 'Sports Card';

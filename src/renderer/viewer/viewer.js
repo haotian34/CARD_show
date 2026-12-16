@@ -1061,12 +1061,146 @@ function createStainlessSteelFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}
   });
 }
 
+// Authentic Panini National Treasures Jumbo Prime Patch shader:
+// - Crisp matte museum cotton cardstock + deep crimson panels
+// - Lustrous champagne-gold & subtle holo-gold stamped foil (R channel)
+// - Recessed die-cut 3-color woven cloth patch window with smooth rim-safe parallax depth + fabric velvet sheen (G channel)
+// - Optional spot-gloss UV varnish (B channel; 0.0 on matte National Treasures stock so player has zero plastic glare)
+function createNationalTreasuresPatchMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const goldIntensity = shaderCfg.goldIntensity ?? 0.92;
+  const patchDepth = shaderCfg.patchDepth ?? 0.0045;
+  const spotGloss = shaderCfg.spotGloss ?? 0.0;
+
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uGoldIntensity: { value: goldIntensity },
+      uPatchDepth: { value: patchDepth },
+      uSpotGloss: { value: spotGloss },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldTangent;
+      varying vec3 vWorldBitangent;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        mat3 nMat = mat3(modelMatrix);
+        vWorldNormal = normalize(nMat * normal);
+        vWorldTangent = normalize(nMat * vec3(1.0, 0.0, 0.0));
+        vWorldBitangent = normalize(nMat * vec3(0.0, 1.0, 0.0));
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uGoldIntensity;
+      uniform float uPatchDepth;
+      uniform float uSpotGloss;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldTangent;
+      varying vec3 vWorldBitangent;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 T = normalize(vWorldTangent);
+        vec3 B = normalize(vWorldBitangent);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 maskSample = texture2D(uFoilMask, vUv).rgb;
+        float goldMask = smoothstep(0.18, 0.78, maskSample.r);
+        float patchMask = smoothstep(0.15, 0.85, maskSample.g);
+        float playerMask = smoothstep(0.25, 0.80, maskSample.b);
+
+        // Smooth rim-safe recessed die-cut patch window parallax (zero edge fold or interior seam!)
+        vec2 viewTan = vec2(dot(V, T), dot(V, B));
+        vec2 rawOffset = viewTan * (uPatchDepth * patchMask);
+        float insideFull = texture2D(uFoilMask, vUv - rawOffset).g;
+        float insideHalf = texture2D(uFoilMask, vUv - rawOffset * 0.5).g;
+        float safeParallax = smoothstep(0.10, 0.90, min(insideFull, insideHalf)) * patchMask;
+        vec2 sampleUv = vUv - rawOffset * safeParallax;
+
+        vec3 baseColor = texture2D(uFrontMap, sampleUv, -0.25).rgb;
+
+        vec3 L1 = normalize(vec3(-0.46, 0.60, 0.85));
+        vec3 L2 = normalize(vec3(0.66, -0.22, 0.72));
+        vec3 L3 = normalize(vec3(0.12, 0.86, 0.52));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float fresnel = pow(1.0 - ndotv, 2.5);
+        float tiltBoost = smoothstep(0.015, 0.30, 1.0 - ndotv);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        // Clean matte National Treasures museum cotton cardstock diffuse (zero artificial noise or plastic sheen!)
+        float paperGrain = (hash21(floor(vUv * 960.0)) - 0.5) * 0.005 * (1.0 - goldMask) * (1.0 - patchMask);
+        float diffuse = 0.84 + 0.13 * ndotl1 + 0.05 * ndotl2;
+        vec3 color = baseColor * (diffuse + paperGrain);
+
+        // Subtle inner bevel contact shadow strictly along the die-cut rim
+        float rimSampleA = texture2D(uFoilMask, vUv + vec2(0.0025, -0.0035)).g;
+        float rimSampleB = texture2D(uFoilMask, vUv + vec2(-0.0025, 0.0035)).g;
+        float innerRimEdge = clamp((1.0 - min(rimSampleA, rimSampleB)) * patchMask, 0.0, 1.0);
+        color *= (1.0 - innerRimEdge * 0.12);
+
+        // Soft woven jersey cloth grazing velvet sheen inside the jumbo patch window (zero plastic glare!)
+        float clothVelvet = pow(1.0 - ndotv, 2.0) * (0.5 + 0.5 * ndotl1) * patchMask;
+        color += mix(baseColor, vec3(1.0, 0.97, 0.95), 0.20) * clothVelvet * 0.10;
+
+        // Lustrous champagne-gold stamped foil + subtle holo-gold shimmer (matching NT beveled rim & stamped lettering!)
+        vec3 R = reflect(-V, N);
+        float sweepCoord = vUv.x * 0.90 + vUv.y * 0.55 + R.x * 1.25 - R.y * 0.65;
+        float goldBand = exp(-pow((fract(sweepCoord * 0.58 + 0.22) - 0.5) * 4.2, 2.0));
+        float goldSpec = pow(max(dot(N, H1), 0.0), 26.0) * 0.90
+                       + pow(max(dot(N, H2), 0.0), 20.0) * 0.55
+                       + pow(max(dot(N, H3), 0.0), 34.0) * 0.45;
+        // Rich champagne gold -> bright liquid gold + authentic NT holo-foil prism whisper on tilt
+        vec3 goldTint = mix(vec3(0.96, 0.78, 0.34), vec3(1.0, 0.95, 0.74), clamp(goldBand * 0.7 + goldSpec * 0.5, 0.0, 1.0));
+        vec3 holoWhisper = 0.5 + 0.5 * cos(6.2831853 * (sweepCoord * 0.95 + vec3(0.0, 0.33, 0.67)));
+        goldTint = mix(goldTint, holoWhisper, 0.24 * tiltBoost);
+        color += goldTint * (0.38 * goldBand + 0.72 * goldSpec) * goldMask * uGoldIntensity * (0.12 + 0.88 * tiltBoost) * 0.64;
+        color += vec3(0.98, 0.84, 0.44) * fresnel * goldMask * 0.26;
+
+        // Optional spot-gloss UV varnish (disabled when uSpotGloss == 0.0 on matte NT cards)
+        if (uSpotGloss > 0.001 && playerMask > 0.001) {
+          float spotSpec = (pow(max(dot(N, H1), 0.0), 56.0) * 0.75 + pow(max(dot(N, H3), 0.0), 72.0) * 0.40) * uSpotGloss;
+          color += vec3(0.99, 0.98, 0.96) * spotSpec * playerMask;
+        }
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+}
+
 function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
   if (shaderCfg.type === 'base_card') {
     return createBaseCardFrontMaterial(frontTex, shaderCfg);
   }
   if (shaderCfg.type === 'matte_gold_foil') {
     return createMatteGoldFoilFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  }
+  if (shaderCfg.type === 'national_treasures_patch') {
+    return createNationalTreasuresPatchMaterial(frontTex, foilMaskTex, shaderCfg);
   }
   if (shaderCfg.type === 'stainless_steel') {
     return createStainlessSteelFrontMaterial(frontTex, foilMaskTex, shaderCfg);
@@ -1391,6 +1525,427 @@ function createAcrylicGlassPlateMaterial(slabCfg) {
   });
 }
 
+function createDiamondCardWellHolePath(cx, cy, width, height, cornerNotch = 0.095, pocketOut = 0.048) {
+  const x0 = cx - width / 2;
+  const x1 = cx + width / 2;
+  const y0 = cy - height / 2;
+  const y1 = cy + height / 2;
+  const c = cornerNotch;
+  const d = pocketOut;
+  const hole = new THREE.Path();
+  // Clockwise winding (matches createRectHolePath) with 45-deg diamond corner pockets protecting sharp card corners
+  hole.moveTo(x0 + c, y0);
+  hole.lineTo(x0 + 0.014, y0 - d);
+  hole.lineTo(x0 - d, y0 + 0.014);
+  hole.lineTo(x0, y0 + c);
+  hole.lineTo(x0, y1 - c);
+  hole.lineTo(x0 - d, y1 - 0.014);
+  hole.lineTo(x0 + 0.014, y1 + d);
+  hole.lineTo(x0 + c, y1);
+  hole.lineTo(x1 - c, y1);
+  hole.lineTo(x1 - 0.014, y1 + d);
+  hole.lineTo(x1 + d, y1 - 0.014);
+  hole.lineTo(x1, y1 - c);
+  hole.lineTo(x1, y0 + c);
+  hole.lineTo(x1 + d, y0 + 0.014);
+  hole.lineTo(x1 - 0.014, y0 - d);
+  hole.lineTo(x1 - c, y0);
+  hole.closePath();
+  return hole;
+}
+
+function createOneTouchGlassPlateMaterial(slabCfg, flipX = false) {
+  const halfW = slabCfg.width / 2;
+  const halfH = slabCfg.height / 2;
+  const xSign = flipX ? -1.0 : 1.0;
+  const cardCx = (slabCfg.cardCenterX ?? 0.0) * xSign;
+  const cardCy = slabCfg.cardCenterY ?? 0.0;
+  const magX = (slabCfg.magnetX ?? (halfW - 0.30)) * xSign;
+  const magY = slabCfg.magnetY ?? 0.0;
+  const magR = slabCfg.magnetRadius ?? 0.155;
+
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+    uniforms: {
+      uSlabHalfSize: { value: new THREE.Vector2(halfW, halfH) },
+      uCardBox: {
+        value: new THREE.Vector4(slabCfg.cardWidth / 2, slabCfg.cardHeight / 2, cardCx, cardCy),
+      },
+      uMagnet: { value: new THREE.Vector3(magX, magY, magR) },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec2 vLocalXY;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vLocalXY = position.xy;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec2 uSlabHalfSize;
+      uniform vec4 uCardBox;
+      uniform vec3 uMagnet;
+
+      varying vec2 vUv;
+      varying vec2 vLocalXY;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      float sdBox(vec2 p, vec2 b) {
+        vec2 d = abs(p) - b;
+        return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+      }
+
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.62, 0.85));
+        vec3 L2 = normalize(vec3(0.66, -0.22, 0.72));
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float fresnel = pow(1.0 - ndotv, 2.8);
+
+        // Ultra-clear optical acrylic over card center; reflections emerge cleanly on tilt
+        vec3 R = reflect(-V, N);
+        float diag = (vUv.x * 0.85 + vUv.y * 0.55) + R.x * 0.72 - R.y * 0.45;
+        float glassStreak1 = exp(-pow((fract(diag * 0.52 + 0.14) - 0.5) * 8.2, 2.0)) * 0.22;
+        float glassStreak2 = exp(-pow((fract(diag * 0.52 + 0.57) - 0.5) * 15.0, 2.0)) * 0.12;
+        float tiltMask = smoothstep(0.04, 0.36, 1.0 - ndotv) * 0.88 + 0.08;
+
+        // Suppress specular glare directly over the inner card when looking nearly straight-on
+        float dCardRaw = sdBox(vLocalXY - vec2(uCardBox.z, uCardBox.w), uCardBox.xy);
+        float overCard = 1.0 - smoothstep(-0.04, 0.04, dCardRaw);
+        float cardClearFactor = mix(1.0, 0.28 + 0.72 * smoothstep(0.06, 0.34, 1.0 - ndotv), overCard);
+
+        float spec = (pow(max(dot(N, H1), 0.0), 96.0) * 0.52 + pow(max(dot(N, H2), 0.0), 64.0) * 0.22) * cardClearFactor;
+
+        // Outer crystal bevel + inner step groove + recessed card well rim + circular magnet ring
+        float dOuter = sdBox(vLocalXY, uSlabHalfSize - vec2(0.045));
+        float outerRidge = exp(-pow(abs(dOuter) / 0.016, 2.0)) * 0.48;
+
+        float dOuter2 = sdBox(vLocalXY, uSlabHalfSize - vec2(0.11));
+        float innerBevel = exp(-pow(abs(dOuter2) / 0.012, 2.0)) * 0.26;
+
+        float dCard = sdBox(vLocalXY - vec2(uCardBox.z, uCardBox.w), uCardBox.xy + vec2(0.032));
+        float cardRim = exp(-pow(abs(dCard) / 0.016, 2.0)) * 0.52;
+
+        float dMag = abs(length(vLocalXY - uMagnet.xy) - (uMagnet.z + 0.032));
+        float magRing = exp(-pow(dMag / 0.015, 2.0)) * 0.45;
+
+        float ridges = clamp(outerRidge + innerBevel + cardRim + magRing, 0.0, 1.0);
+        float ridgeLight = ridges * (0.50 + 0.62 * max(dot(N, H1), 0.0) + 0.45 * fresnel);
+
+        float baseClear = mix(0.045, 0.012, overCard);
+        float glassAlpha = baseClear + (glassStreak1 + glassStreak2) * tiltMask * cardClearFactor + spec * 0.58 + fresnel * 0.28 + ridgeLight * 0.58;
+        glassAlpha = clamp(glassAlpha, 0.0, 0.80);
+
+        vec3 glassColor = vec3(0.94, 0.97, 1.0) * (0.86 + 0.24 * spec) + vec3(0.86, 0.93, 1.0) * ridgeLight * 0.36;
+        gl_FragColor = vec4(clamp(glassColor, 0.0, 1.0), glassAlpha);
+      }
+    `,
+  });
+}
+
+function createPaniniSealCanvasTexture(kind) {
+  const c = document.createElement('canvas');
+  c.width = kind === 'spine' ? 512 : 512;
+  c.height = 768;
+  const ctx = c.getContext('2d');
+  const w = c.width;
+  const h = c.height;
+
+  ctx.clearRect(0, 0, w, h);
+
+  const drawRoundedTab = (roundLeft, roundRight) => {
+    const r = 74;
+    ctx.beginPath();
+    if (roundLeft) {
+      ctx.moveTo(r, 8);
+      ctx.lineTo(w, 8);
+      ctx.lineTo(w, h - 8);
+      ctx.lineTo(r, h - 8);
+      ctx.quadraticCurveTo(8, h - 8, 8, h - r);
+      ctx.lineTo(8, r);
+      ctx.quadraticCurveTo(8, 8, r, 8);
+    } else if (roundRight) {
+      ctx.moveTo(0, 8);
+      ctx.lineTo(w - r, 8);
+      ctx.quadraticCurveTo(w - 8, 8, w - 8, r);
+      ctx.lineTo(w - 8, h - r);
+      ctx.quadraticCurveTo(w - 8, h - 8, w - r, h - 8);
+      ctx.lineTo(0, h - 8);
+      ctx.closePath();
+    } else {
+      ctx.rect(0, 8, w, h - 16);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#f6f5f1';
+    ctx.fill();
+    ctx.strokeStyle = '#d6d2c9';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+  };
+
+  if (kind === 'front') {
+    // Front right edge flap: matte white paper rounded on left, red outlined box with bold red 'PAN'
+    drawRoundedTab(true, false);
+    const bx = 66;
+    const by = Math.round(h * 0.34);
+    const bh = Math.round(h * 0.32);
+    ctx.strokeStyle = '#c4242c';
+    ctx.lineWidth = 16;
+    ctx.strokeRect(bx, by, w - bx + 20, bh);
+    ctx.fillStyle = '#c4242c';
+    ctx.font = '900 176px "Arial Black", Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText('PAN', bx + 36, h * 0.512);
+  } else if (kind === 'spine') {
+    // Right thick acrylic spine wrap: matte white seal continuing red box + 'INI' seamlessly across the magnetic seam
+    drawRoundedTab(false, false);
+    const by = Math.round(h * 0.34);
+    const bh = Math.round(h * 0.32);
+    ctx.strokeStyle = '#c4242c';
+    ctx.lineWidth = 16;
+    ctx.strokeRect(-24, by, w - 46, bh);
+    ctx.fillStyle = '#c4242c';
+    ctx.font = '900 176px "Arial Black", Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText('INI', 28, h * 0.512);
+  } else {
+    // Back left edge flap (rotated 180 deg): flat edge on left (outer brick edge), rounded tab on right, red solid rounded box with white 'CS'
+    drawRoundedTab(false, true);
+    const bx = 54;
+    const bw = 340;
+    const by = Math.round(h * 0.33);
+    const bh = Math.round(h * 0.34);
+    const rr = 30;
+    ctx.beginPath();
+    ctx.moveTo(bx + rr, by);
+    ctx.lineTo(bx + bw - rr, by);
+    ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + rr);
+    ctx.lineTo(bx + bw, by + bh - rr);
+    ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - rr, by + bh);
+    ctx.lineTo(bx + rr, by + bh);
+    ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - rr);
+    ctx.lineTo(bx, by + rr);
+    ctx.quadraticCurveTo(bx, by, bx + rr, by);
+    ctx.closePath();
+    ctx.fillStyle = '#c4242c';
+    ctx.fill();
+    ctx.fillStyle = '#f8f7f4';
+    ctx.font = '900 182px "Arial Black", Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillText('CS', bx + bw * 0.5, h * 0.512);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createPaniniOneTouchAssembly(card, textures) {
+  const s = card.slab;
+  const root = new THREE.Group();
+  const meshes = [];
+  const cardCx = s.cardCenterX ?? -0.14;
+  const cardCy = s.cardCenterY ?? 0.0;
+  const halfW = s.width / 2;
+  const halfH = s.height / 2;
+
+  // 1) Inner National Treasures 3D card core sitting snugly inside the recessed One-Touch well
+  const innerCard = createCardCore(
+    s.cardWidth,
+    s.cardHeight,
+    s.cardThickness ?? (card.dimensions?.thickness ?? 0.118),
+    card.dimensions?.cornerRadius ?? 0.022,
+    textures.front,
+    textures.back,
+    textures.foilMask,
+    card.shader,
+    card.dimensions?.edgeColor
+  );
+  innerCard.group.position.set(cardCx, cardCy, 0);
+  innerCard.meshes.forEach((m) => {
+    m.renderOrder = 0;
+  });
+  root.add(innerCard.group);
+  meshes.push(...innerCard.meshes);
+
+  // 2) Thick crystal-clear acrylic outer chassis with iconic 45-degree diamond-cut corner pockets
+  const outerShape = createRoundedRectShape(s.width, s.height, s.cornerRadius);
+  const diamondWell = createDiamondCardWellHolePath(
+    cardCx,
+    cardCy,
+    s.cardWidth + 0.046,
+    s.cardHeight + 0.046,
+    0.095,
+    0.052
+  );
+  outerShape.holes.push(diamondWell);
+
+  const bevelT = 0.013;
+  const bevelS = 0.013;
+  const coreDepth = Math.max(0.06, s.thickness - bevelT * 2);
+  const chassisGeom = new THREE.ExtrudeGeometry(outerShape, {
+    depth: coreDepth,
+    bevelEnabled: true,
+    bevelThickness: bevelT,
+    bevelSize: bevelS,
+    bevelSegments: 3,
+    curveSegments: 16,
+  });
+  chassisGeom.translate(0, 0, -coreDepth / 2);
+
+  const chassisMat = createAcrylicChassisMaterial();
+  const chassisMesh = new THREE.Mesh(chassisGeom, chassisMat);
+  chassisMesh.renderOrder = 1;
+  root.add(chassisMesh);
+  meshes.push(chassisMesh);
+
+  // 3) Subtle midplane parting seam around the thick crystal outer perimeter (two-piece magnetic case)
+  const seamShape = createRoundedRectShape(s.width + bevelS * 2.02, s.height + bevelS * 2.02, s.cornerRadius + bevelS);
+  const seamPts = seamShape.getPoints(48).map((p) => new THREE.Vector3(p.x, p.y, 0));
+  const seamGeom = new THREE.BufferGeometry().setFromPoints(seamPts);
+  const seamMat = new THREE.LineBasicMaterial({
+    color: 0xe8f1fb,
+    transparent: true,
+    opacity: 0.48,
+  });
+  const seamLoop = new THREE.LineLoop(seamGeom, seamMat);
+  seamLoop.renderOrder = 2;
+  root.add(seamLoop);
+
+  // 4) Left-side dual interlock hinge posts (matching real horizontal One-Touch)
+  const hingeMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe6eef7,
+    transparent: true,
+    opacity: 0.44,
+    roughness: 0.22,
+    metalness: 0.05,
+  });
+  const hingeGeom = new THREE.BoxGeometry(0.11, 0.28, s.thickness * 0.56);
+  for (const hy of [-0.90, 0.90]) {
+    const post = new THREE.Mesh(hingeGeom, hingeMat);
+    post.position.set(-halfW + 0.12, hy, 0);
+    post.renderOrder = 1;
+    root.add(post);
+  }
+
+  // 5) Embedded circular chrome neodymium magnet + frosted socket sleeve on the right rim
+  const magX = s.magnetX ?? (halfW - 0.30);
+  const magY = s.magnetY ?? 0.0;
+  const magR = s.magnetRadius ?? 0.155;
+
+  const magnetGeom = new THREE.CylinderGeometry(magR, magR, s.thickness * 0.48, 36);
+  magnetGeom.rotateX(Math.PI / 2);
+  const magnetMat = new THREE.MeshStandardMaterial({
+    color: 0xdce2ea,
+    metalness: 0.92,
+    roughness: 0.16,
+  });
+  const magnetMesh = new THREE.Mesh(magnetGeom, magnetMat);
+  magnetMesh.position.set(magX, magY, 0);
+  magnetMesh.renderOrder = 1;
+  root.add(magnetMesh);
+  meshes.push(magnetMesh);
+
+  const socketGeom = new THREE.RingGeometry(magR + 0.006, magR + 0.036, 36);
+  const socketMat = new THREE.MeshBasicMaterial({
+    color: 0xd8e2ee,
+    transparent: true,
+    opacity: 0.38,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const socketF = new THREE.Mesh(socketGeom, socketMat);
+  socketF.position.set(magX, magY, s.thickness * 0.26);
+  socketF.renderOrder = 1;
+  const socketB = new THREE.Mesh(socketGeom, socketMat);
+  socketB.position.set(magX, magY, -s.thickness * 0.26);
+  socketB.renderOrder = 1;
+  root.add(socketF, socketB);
+
+  // 6) Front & back ultra-clear optical acrylic glass plates (back plate flips X to align off-center card & magnet!)
+  const glassW = s.width + bevelS * 1.45;
+  const glassH = s.height + bevelS * 1.45;
+  const glassShape = createRoundedRectShape(glassW, glassH, s.cornerRadius + 0.008);
+
+  const glassFrontGeom = new THREE.ShapeGeometry(glassShape, 16);
+  normalizeShapeUVs(glassFrontGeom, glassW, glassH);
+  const glassFrontMat = createOneTouchGlassPlateMaterial(s, false);
+  const glassFront = new THREE.Mesh(glassFrontGeom, glassFrontMat);
+  glassFront.position.z = s.thickness / 2 + 0.002;
+  glassFront.renderOrder = 2;
+
+  const glassBackGeom = new THREE.ShapeGeometry(glassShape, 16);
+  normalizeShapeUVs(glassBackGeom, glassW, glassH);
+  const glassBackMat = createOneTouchGlassPlateMaterial(s, true);
+  const glassBack = new THREE.Mesh(glassBackGeom, glassBackMat);
+  glassBack.rotation.y = Math.PI;
+  glassBack.position.z = -(s.thickness / 2 + 0.002);
+  glassBack.renderOrder = 2;
+
+  root.add(glassFront, glassBack);
+  meshes.push(glassFront, glassBack);
+
+  // 7) Authentic 3D wrap-around Panini Factory Seal Sticker ("原封贴": front PAN -> right edge INI -> back CS)
+  const sealH = 0.68;
+  const flapW = 0.45;
+  const outerX = halfW + bevelS;
+  const outerZ = s.thickness / 2 + 0.0055;
+
+  const sealFrontTex = createPaniniSealCanvasTexture('front');
+  const sealSpineTex = createPaniniSealCanvasTexture('spine');
+  const sealBackTex = createPaniniSealCanvasTexture('back');
+
+  const makeSealMat = (tex) =>
+    new THREE.MeshStandardMaterial({
+      map: tex,
+      transparent: true,
+      alphaTest: 0.08,
+      roughness: 0.72,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+
+  const frontFlap = new THREE.Mesh(new THREE.PlaneGeometry(flapW, sealH), makeSealMat(sealFrontTex));
+  frontFlap.position.set(outerX - flapW / 2 + 0.002, 0, outerZ);
+  frontFlap.renderOrder = 3;
+
+  const spineFlap = new THREE.Mesh(new THREE.PlaneGeometry(outerZ * 2, sealH), makeSealMat(sealSpineTex));
+  spineFlap.rotation.y = Math.PI / 2;
+  spineFlap.position.set(outerX + 0.0025, 0, 0);
+  spineFlap.renderOrder = 3;
+
+  const backFlap = new THREE.Mesh(new THREE.PlaneGeometry(flapW, sealH), makeSealMat(sealBackTex));
+  backFlap.rotation.y = Math.PI;
+  backFlap.position.set(outerX - flapW / 2 + 0.002, 0, -outerZ);
+  backFlap.renderOrder = 3;
+
+  root.add(frontFlap, spineFlap, backFlap);
+  meshes.push(frontFlap, spineFlap, backFlap);
+
+  return { group: root, meshes };
+}
+
 function loadTexture(loader, url) {
   return new Promise((resolve, reject) => {
     loader.load(
@@ -1626,21 +2181,30 @@ async function buildCard(card) {
   ]);
 
   if (useSlab) {
-    const built = createPsaSlabAssembly(card, {
-      front: frontTex,
-      back: backTex,
-      foilMask: foilMaskTex,
-      labelFront: labelFrontTex,
-      labelBack: labelBackTex,
-    });
+    const isOneTouch = card.slab?.type === 'panini_onetouch';
+    const built = isOneTouch
+      ? createPaniniOneTouchAssembly(card, {
+          front: frontTex,
+          back: backTex,
+          foilMask: foilMaskTex,
+        })
+      : createPsaSlabAssembly(card, {
+          front: frontTex,
+          back: backTex,
+          foilMask: foilMaskTex,
+          labelFront: labelFrontTex,
+          labelBack: labelBackTex,
+        });
     cardGroup = built.group;
     hitMeshes = built.meshes;
-    camera.position.set(0, 0, 10.2);
+    camera.position.set(0, 0, isOneTouch ? 9.5 : 10.2);
   } else {
     const dims = card.dimensions || {};
+    const cardW = dims.width ?? 2.5;
+    const cardH = dims.height ?? 3.5;
     const built = createCardCore(
-      dims.width ?? 2.5,
-      dims.height ?? 3.5,
+      cardW,
+      cardH,
       dims.thickness ?? 0.034,
       dims.cornerRadius ?? 0.0,
       frontTex,
@@ -1651,7 +2215,7 @@ async function buildCard(card) {
     );
     cardGroup = built.group;
     hitMeshes = built.meshes;
-    camera.position.set(0, 0, 7.6);
+    camera.position.set(0, 0, cardW > cardH ? 8.35 : 7.6);
   }
 
   scene.add(cardGroup);

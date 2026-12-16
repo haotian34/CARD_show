@@ -1,0 +1,51 @@
+{
+  "id": "scottie-barnes-2021-nt-rookie-jumbo-patch-25",
+  "name": "Scottie Barnes",
+  "displaySeries": "2021-22 Panini National Treasures Rookie Jumbo Materials 09/25",
+  "title": "2021-22 Panini National Treasures Rookie Jumbo Materials Prime Patch 09/25",
+  "team": "Toronto Raptors",
+  "year": "2021-22",
+  "set": "Panini National Treasures",
+  "insert": "Rookie Jumbo Materials",
+  "cardNumber": "RJM-SBN",
+  "serial": "09/25",
+  "parallel": "prime_patch",
+  "rookie": true,
+  "patch": true,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png",
+    "slabFront": "slab_front.png"
+  },
+  "dimensions": {
+    "width": 3.5,
+    "height": 2.5,
+    "thickness": 0.118,
+    "cornerRadius": 0.022,
+    "edgeColor": "#e6e1d7"
+  },
+  "slab": {
+    "type": "panini_onetouch",
+    "enabledByDefault": true,
+    "toggleable": false,
+    "width": 4.28,
+    "height": 2.94,
+    "thickness": 0.34,
+    "cornerRadius": 0.065,
+    "cardWidth": 3.5,
+    "cardHeight": 2.5,
+    "cardThickness": 0.118,
+    "cardCenterX": -0.14,
+    "cardCenterY": 0.0,
+    "magnetX": 1.84,
+    "magnetY": 0.0,
+    "magnetRadius": 0.155
+  },
+  "shader": {
+    "type": "national_treasures_patch",
+    "goldIntensity": 0.92,
+    "patchDepth": 0.0045,
+    "spotGloss": 0.0
+  }
+}

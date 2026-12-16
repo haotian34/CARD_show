@@ -48,6 +48,23 @@ body {
     0 0 0 1.2px rgba(255, 255, 255, 0.68);
 }
 
+/* Horizontal (landscape) 3.5 x 2.5 card */
+#card-pet.landscape-mode {
+  aspect-ratio: 3.5 / 2.5;
+  border-radius: 3px;
+}
+
+/* Horizontal Panini Factory-Sealed One-Touch Brick */
+#card-pet.landscape-slab-mode {
+  aspect-ratio: 4.28 / 2.94;
+  border-radius: 5px;
+  box-shadow:
+    0 12px 24px rgba(0, 0, 0, 0.48),
+    0 2px 7px rgba(0, 0, 0, 0.30),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.46),
+    0 0 0 1px rgba(220, 232, 245, 0.48);
+}
+
 /* PSA Slab outer silhouette */
 #card-pet.slab-mode {
   aspect-ratio: 602 / 1018;
