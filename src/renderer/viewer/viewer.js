@@ -1239,13 +1239,13 @@ function createNoirShadowAutoFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}
       }
 
       vec3 holoSpectrum(float t) {
-        return 0.54 + 0.46 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67)));
+        return 0.52 + 0.48 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67)));
       }
 
       void main() {
-        vec3 baseColor = texture2D(uFrontMap, vUv, -0.55).rgb;
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.65).rgb;
         vec3 maskSample = texture2D(uFoilMask, vUv).rgb;
-        float foilMask = smoothstep(0.08, 0.68, maskSample.r);
+        float foilMask = smoothstep(0.08, 0.65, maskSample.r);
         float inkMask = smoothstep(0.24, 0.82, maskSample.g);
         float embossMask = smoothstep(0.10, 0.72, maskSample.b);
 
@@ -1265,12 +1265,13 @@ function createNoirShadowAutoFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}
         vec3 H3 = normalize(L3 + V);
 
         // Clean gallery-white thick Noir matte-satin cardstock (zero plastic glare on player)
-        float grain = (paperGrain(floor(vUv * vec2(620.0, 860.0))) - 0.5) * 0.008;
+        float grain = (paperGrain(floor(vUv * vec2(680.0, 950.0))) - 0.5) * 0.007;
         float diffuse = 0.78 + 0.17 * ndotl1 + 0.06 * ndotl2;
         vec3 color = baseColor * (diffuse + grain * (1.0 - foilMask));
 
-        float tilt = smoothstep(0.03, 0.34, 1.0 - ndotv);
-        float fresnel = pow(1.0 - ndotv, 3.6);
+        float tilt = smoothstep(0.03, 0.32, 1.0 - ndotv);
+        float rainbowGate = smoothstep(0.035, 0.24, 1.0 - ndotv);
+        float fresnel = pow(1.0 - ndotv, 3.4);
 
         // Very subtle cotton-satin sheen only at steeper angles (kept off player & foil)
         float paperSpec = pow(max(dot(N, H1), 0.0), 32.0) * uPaperGloss * tilt * (1.0 - foilMask);
@@ -1282,20 +1283,25 @@ function createNoirShadowAutoFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}
         float embossDir = clamp(R.x * 0.6 + R.y * 0.4 + 0.5, 0.0, 1.0);
         color += vec3(0.97, 0.98, 1.0) * embossMask * embossCatch * embossDir * uEmbossStrength;
 
-        // Holographic prismatic silver foil on SCOTTIE BARNES/RAPTORS, SHADOW SIGNATURES, RC, NOIR logo, bar & 20/99
-        float holoPhase = vUv.y * 1.65 + vUv.x * 0.75 + R.x * 1.15 - R.y * 0.85;
+        // Default pure metallic silver straight-on -> vivid dynamic rainbow holo refraction when tilted!
+        float holoPhase = vUv.y * 2.15 + vUv.x * 0.85 + R.x * 1.35 - R.y * 0.95;
         vec3 prism = holoSpectrum(holoPhase);
-        vec3 holoSilver = mix(vec3(0.92, 0.95, 1.0), prism, 0.62);
+        vec3 prismVivid = clamp((prism - 0.5) * 1.35 + 0.52, 0.05, 1.0);
 
-        float sweep = pow(clamp(sin((vUv.x * 1.9 + vUv.y * 1.1 + R.x * 1.5 - R.y * 0.75) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 3.5);
+        float sweep = pow(clamp(sin((vUv.x * 2.0 + vUv.y * 1.25 + R.x * 1.65 - R.y * 0.85) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 3.0);
         float foilSpec =
-          pow(max(dot(N, H1), 0.0), 26.0) * 0.92 +
-          pow(max(dot(N, H2), 0.0), 22.0) * 0.60 +
-          pow(max(dot(N, H3), 0.0), 34.0) * 0.48 +
-          sweep * 0.62;
+          pow(max(dot(N, H1), 0.0), 28.0) * 0.88 +
+          pow(max(dot(N, H2), 0.0), 22.0) * 0.58 +
+          pow(max(dot(N, H3), 0.0), 34.0) * 0.46 +
+          sweep * 0.68;
 
-        color += holoSilver * foilSpec * foilMask * uFoilIntensity * (0.16 + 0.84 * tilt);
-        color += mix(vec3(0.88, 0.94, 1.0), prism, 0.45) * fresnel * foilMask * 0.34;
+        // Straight-on: crisp neutral silver sheen; Tilted: rich prismatic rainbow chroma + silver glint
+        vec3 refractedFoil = mix(vec3(0.88, 0.91, 0.95), prismVivid, 0.88) * (0.48 + 0.58 * sweep + 0.35 * foilSpec);
+        color = mix(color, refractedFoil, foilMask * rainbowGate * 0.76 * uFoilIntensity);
+
+        vec3 glintTint = mix(vec3(0.94, 0.96, 1.0), prismVivid, rainbowGate * 0.85);
+        color += glintTint * foilSpec * foilMask * uFoilIntensity * (0.08 + 0.56 * tilt);
+        color += mix(vec3(0.90, 0.94, 1.0), prismVivid, rainbowGate * 0.80) * fresnel * foilMask * 0.36;
 
         // Crisp glossy sheen on the on-card blue Sharpie autograph strokes
         float inkSpec = (pow(max(dot(N, H1), 0.0), 72.0) * 0.92 + pow(max(dot(N, H3), 0.0), 96.0) * 0.52) * uInkGloss * tilt;
