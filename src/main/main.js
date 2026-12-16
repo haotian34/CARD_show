@@ -9,8 +9,8 @@ const DEFAULT_CARD_ID = 'giannis-contenders-optic-vips-red-ice';
 
 const PET_SIZES_RAW = {
   small: { width: 124, height: 164 },
-  medium: { width: 152, height: 200 },
-  large: { width: 184, height: 240 },
+  medium: { width: 144, height: 192 },
+  large: { width: 184, height: 248 },
 };
 
 const PET_SIZES_SLAB = {
@@ -142,9 +142,10 @@ function getPetSizeDimensions(sizeKey = prefs.petSize, slabEnabled = null) {
 
 function getDefaultPetPosition(size) {
   const { workArea } = screen.getPrimaryDisplay();
+  // Snap to multiples of 4 so 125%/150%/175% Windows DPI aligns to exact physical pixels
   return {
-    x: Math.round(workArea.x + workArea.width - size.width - 36),
-    y: Math.round(workArea.y + workArea.height - size.height - 36),
+    x: Math.floor((workArea.x + workArea.width - size.width - 36) / 4) * 4,
+    y: Math.floor((workArea.y + workArea.height - size.height - 36) / 4) * 4,
   };
 }
 
@@ -160,9 +161,11 @@ function clampToDisplays(x, y, width, height) {
 
   const b = target.workArea;
   const margin = 12;
+  const cx = Math.max(b.x - width * 0.3, Math.min(b.x + b.width - width * 0.7, x));
+  const cy = Math.max(b.y - margin, Math.min(b.y + b.height - height + margin, y));
   return {
-    x: Math.round(Math.max(b.x - width * 0.3, Math.min(b.x + b.width - width * 0.7, x))),
-    y: Math.round(Math.max(b.y - margin, Math.min(b.y + b.height - height + margin, y))),
+    x: Math.floor(cx / 4) * 4,
+    y: Math.floor(cy / 4) * 4,
   };
 }
 
