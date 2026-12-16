@@ -1,0 +1,33 @@
+{
+  "id": "giannis-2025-topps-chrome-fanatical-2",
+  "name": "Giannis Antetokounmpo",
+  "displaySeries": "2025-26 Topps Chrome Fanatical",
+  "title": "2025-26 Topps Chrome Fanatical #FAN-2",
+  "team": "Milwaukee Bucks",
+  "year": "2025-26",
+  "set": "Topps Chrome",
+  "insert": "Fanatical",
+  "cardNumber": "FAN-2",
+  "parallel": "refractor",
+  "rookie": false,
+  "autograph": false,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.036,
+    "cornerRadius": 0.0,
+    "edgeColor": "#cfd3d8"
+  },
+  "slab": null,
+  "shader": {
+    "type": "topps_chrome_refractor",
+    "holoIntensity": 0.96,
+    "specularIntensity": 0.92,
+    "rainbowScale": 1.32
+  }
+}

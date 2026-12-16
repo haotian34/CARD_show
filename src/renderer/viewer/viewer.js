@@ -806,6 +806,117 @@ function createMatteGoldFoilFrontMaterial(frontTex, foilMaskTex, shaderCfg = {})
   });
 }
 
+// Authentic Topps Chrome full-spectrum liquid rainbow refractor shader (vivid cyan/emerald/magenta/violet sweep)
+function createToppsChromeRefractorFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const holoIntensity = shaderCfg.holoIntensity ?? 0.96;
+  const specularIntensity = shaderCfg.specularIntensity ?? 0.92;
+  const rainbowScale = shaderCfg.rainbowScale ?? 1.32;
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uHoloIntensity: { value: holoIntensity },
+      uSpecularIntensity: { value: specularIntensity },
+      uRainbowScale: { value: rainbowScale },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uHoloIntensity;
+      uniform float uSpecularIntensity;
+      uniform float uRainbowScale;
+      uniform float uTime;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      // Rich Topps Chrome optical refractor rainbow (emerald, electric blue, magenta, gold)
+      vec3 toppsChromeSpectrum(float t) {
+        vec3 a = vec3(0.50, 0.48, 0.54);
+        vec3 b = vec3(0.50, 0.50, 0.46);
+        vec3 c = vec3(1.0, 1.0, 1.0);
+        vec3 d = vec3(0.08, 0.40, 0.72);
+        vec3 raw = clamp(a + b * cos(6.2831853 * (c * t + d)), 0.0, 1.0);
+        float l = dot(raw, vec3(0.3333));
+        return clamp(mix(vec3(l), raw, 1.38), 0.0, 1.0);
+      }
+
+      void main() {
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.75).rgb;
+        float foilMask = texture2D(uFoilMask, vUv).r;
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.60, 0.85));
+        vec3 L2 = normalize(vec3(0.66, -0.22, 0.72));
+        vec3 L3 = normalize(vec3(0.12, 0.86, 0.50));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float fresnel = pow(1.0 - ndotv, 2.5);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float diffuse = 0.74 + 0.22 * ndotl1 + 0.06 * ndotl2;
+        vec3 litColor = baseColor * diffuse;
+
+        vec3 R = reflect(-V, N);
+        float tiltAngle = 1.0 - ndotv;
+        float tiltBoost = smoothstep(0.015, 0.30, tiltAngle);
+
+        // Broad, silky Topps Chrome refractor wave sweeping across the silver bokeh arena
+        float diagCoord = vUv.x * 0.86 + vUv.y * 0.46;
+        float waveWarp = sin(vUv.y * 4.2 + R.x * 2.4) * 0.14;
+        float phase = (diagCoord + waveWarp) * uRainbowScale + R.x * 1.45 - R.y * 0.68;
+        vec3 rainbow = toppsChromeSpectrum(phase);
+
+        float band1 = pow(clamp(sin((diagCoord * 1.75 + R.x * 1.55 - R.y * 0.70) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 2.2);
+        float specBand = pow(max(dot(N, H1), 0.0), 12.0) * 0.95 + pow(max(dot(N, H2), 0.0), 11.0) * 0.75;
+
+        // Blend liquid metallic rainbow onto monochrome silver-chrome background without milky washout
+        float holoPower = foilMask * uHoloIntensity * (0.42 * band1 + 0.68 * specBand + 0.32 * fresnel) * (0.10 + 0.90 * tiltBoost);
+        vec3 chromeTint = mix(litColor * (0.58 + 0.95 * rainbow), litColor + rainbow * 0.52, 0.48);
+        vec3 color = mix(litColor, chromeTint, clamp(holoPower * 0.92, 0.0, 0.88));
+
+        // Mirror-like Topps Chrome liquid specular highlight
+        float chromeSpec = pow(max(dot(N, H1), 0.0), 34.0) * 0.72 + pow(max(dot(N, H2), 0.0), 26.0) * 0.48;
+        color += mix(vec3(0.97, 0.99, 1.0), rainbow, 0.52) * chromeSpec * foilMask * uSpecularIntensity * tiltBoost * 0.72;
+
+        // Crisp glossy chrome clearcoat weighted off Giannis's face/jersey
+        float clearcoat = pow(max(dot(N, H1), 0.0), 96.0) * 0.24 + pow(max(dot(N, H3), 0.0), 110.0) * 0.12;
+        color += vec3(0.97, 0.99, 1.0) * clearcoat * uSpecularIntensity * tiltBoost * (0.08 + 0.92 * foilMask);
+
+        // Prismatic chrome rim glint at grazing angles
+        color += mix(vec3(0.84, 0.92, 1.0), rainbow, 0.55) * fresnel * (0.02 + 0.34 * foilMask);
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+  animatedShaders.push(mat);
+  return mat;
+}
+
 function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
   if (shaderCfg.type === 'base_card') {
     return createBaseCardFrontMaterial(frontTex, shaderCfg);
@@ -821,6 +932,9 @@ function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
   }
   if (shaderCfg.type === 'green_refractor') {
     return createGreenRefractorFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  }
+  if (shaderCfg.type === 'topps_chrome_refractor') {
+    return createToppsChromeRefractorFrontMaterial(frontTex, foilMaskTex, shaderCfg);
   }
   return createSilverPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg);
 }
