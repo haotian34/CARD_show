@@ -101,10 +101,11 @@ function normalizeShapeUVs(geometry, width, height) {
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 
+// Authentic Panini Silver Prizm (正银折) liquid mirror-chrome + embossed dot diffraction shader
 function createSilverPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
-  const holoIntensity = shaderCfg.holoIntensity ?? 0.92;
-  const specularIntensity = shaderCfg.specularIntensity ?? 0.85;
-  const rainbowScale = shaderCfg.rainbowScale ?? 1.15;
+  const holoIntensity = shaderCfg.holoIntensity ?? 0.94;
+  const specularIntensity = shaderCfg.specularIntensity ?? 0.88;
+  const rainbowScale = shaderCfg.rainbowScale ?? 1.25;
 
   const mat = new THREE.ShaderMaterial({
     uniforms: {
@@ -140,29 +141,33 @@ function createSilverPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
       varying vec3 vWorldNormal;
       varying vec3 vWorldPos;
 
+      // Vivid authentic Panini Silver Prizm optical diffraction spectrum
+      // (electric green -> gold -> crimson-orange -> magenta -> royal blue -> bright cyan)
       vec3 prizmSpectrum(float t) {
-        vec3 a = vec3(0.56, 0.56, 0.60);
-        vec3 b = vec3(0.44, 0.42, 0.46);
+        vec3 a = vec3(0.50, 0.50, 0.52);
+        vec3 b = vec3(0.50, 0.50, 0.48);
         vec3 c = vec3(1.0, 1.0, 1.0);
-        vec3 d = vec3(0.02, 0.33, 0.67);
-        return clamp(a + b * cos(6.2831853 * (c * t + d)), 0.0, 1.0);
-      }
-
-      float microGrain(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        vec3 d = vec3(0.00, 0.33, 0.67);
+        vec3 col = clamp(a + b * cos(6.2831853 * (c * t + d)), 0.0, 1.0);
+        // Push chroma cleanly without clipping into muddy white
+        float luma = dot(col, vec3(0.299, 0.587, 0.114));
+        return clamp(mix(vec3(luma), col, 1.38), 0.0, 1.0);
       }
 
       void main() {
         vec4 texSample = texture2D(uFrontMap, vUv, -0.75);
         vec3 baseColor = texSample.rgb;
-        float foilMask = texture2D(uFoilMask, vUv).r;
+        vec3 maskSample = texture2D(uFoilMask, vUv).rgb;
+        float chromeMask = maskSample.r;     // 1.0 on pure silver chrome wings, 4 inner beams, PRIZM shield, name
+        float subtleFoil = maskSample.g;     // 0.3-0.42 on dark diamond mesh & crimson pipes (0.0 on player!)
+        float dotRelief  = maskSample.b;     // 1.0 on embossed Prizm silver dot matrices
 
         vec3 N = normalize(vWorldNormal);
         vec3 V = normalize(cameraPosition - vWorldPos);
 
-        vec3 L1 = normalize(vec3(-0.48, 0.58, 0.85));
-        vec3 L2 = normalize(vec3(0.65, -0.25, 0.72));
-        vec3 L3 = normalize(vec3(0.15, 0.82, 0.55));
+        vec3 L1 = normalize(vec3(-0.46, 0.58, 0.86));
+        vec3 L2 = normalize(vec3(0.66, -0.24, 0.72));
+        vec3 L3 = normalize(vec3(0.12, 0.84, 0.54));
 
         float ndotv = clamp(dot(N, V), 0.0, 1.0);
         float ndotl1 = max(dot(N, L1), 0.0);
@@ -172,46 +177,63 @@ function createSilverPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
         vec3 H2 = normalize(L2 + V);
         vec3 H3 = normalize(L3 + V);
 
-        float diffuse = 0.78 + 0.24 * ndotl1 + 0.12 * ndotl2;
+        // Crisp neutral studio illumination preserving exact player & mirror-silver values
+        float diffuse = 0.78 + 0.18 * ndotl1 + 0.06 * ndotl2;
         vec3 litColor = baseColor * diffuse;
 
         vec3 R = reflect(-V, N);
-        float diagCoord = vUv.x * 0.78 + vUv.y * 0.54;
-        float tiltDrive = R.x * 0.85 - R.y * 0.62 + (1.0 - ndotv) * 0.9;
-
-        float phase1 = diagCoord * uRainbowScale + tiltDrive * 1.15;
-        vec3 rainbow1 = prizmSpectrum(phase1);
-
-        float phase2 = (vUv.x * 0.45 - vUv.y * 0.68) * uRainbowScale + tiltDrive * 1.55 + 0.35;
-        vec3 rainbow2 = prizmSpectrum(phase2);
-
-        vec3 rainbow = mix(rainbow1, rainbow2, 0.28);
-
-        float band1 = pow(clamp(sin((diagCoord * 1.7 + tiltDrive * 1.4) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 2.4);
-        float band2 = pow(max(dot(N, H1), 0.0), 4.5);
-        float band3 = pow(max(dot(N, H2), 0.0), 6.0);
-
-        float fresnel = pow(1.0 - ndotv, 2.3);
-        float tiltBoost = smoothstep(0.02, 0.42, 1.0 - ndotv) * 0.65 + 0.35;
-
-        float grain = (microGrain(floor(vUv * 420.0)) - 0.5) * 0.05;
-        float holoPower = foilMask * uHoloIntensity * (0.20 + 0.52 * band1 + 0.38 * band2 + 0.24 * band3 + 0.35 * fresnel) * tiltBoost;
-        holoPower = clamp(holoPower + grain * foilMask * 0.35, 0.0, 1.0);
-
-        vec3 vividRainbow = mix(vec3(dot(rainbow, vec3(0.333))), rainbow, 1.45);
-        vividRainbow = clamp(vividRainbow, 0.0, 1.0);
         float tiltAngle = 1.0 - ndotv;
-        float chromaStrength = holoPower * (0.42 + 0.85 * smoothstep(0.04, 0.36, tiltAngle));
-        vec3 metallicRefract = mix(litColor * (0.68 + 0.65 * vividRainbow), 1.0 - (1.0 - litColor) * (1.0 - vividRainbow * 0.9), 0.55);
-        vec3 color = mix(litColor, metallicRefract, clamp(chromaStrength, 0.0, 0.92));
+        float tiltDrive = R.x * 1.15 - R.y * 0.78 + tiltAngle * 1.10;
 
-        float chromeSpec = (pow(max(dot(N, H1), 0.0), 20.0) * 0.60 + pow(max(dot(N, H2), 0.0), 16.0) * 0.36 + pow(max(dot(N, H3), 0.0), 28.0) * 0.30);
-        color += mix(vec3(1.0), vividRainbow, 0.52) * chromeSpec * foilMask * uSpecularIntensity * 0.62;
+        // Smooth, wide, liquid Silver Prizm diffraction rainbow sweeping diagonally across mirror chrome
+        float diagCoord = vUv.x * 0.82 + vUv.y * 0.64;
+        float phaseMain = diagCoord * uRainbowScale + tiltDrive * 1.35 + 0.18;
+        float phaseCross = (vUv.x * 0.42 - vUv.y * 0.72) * uRainbowScale + tiltDrive * 1.65 + 0.52;
+        vec3 rainbow = mix(prizmSpectrum(phaseMain), prizmSpectrum(phaseCross), 0.22);
 
-        float clearcoat = pow(max(dot(N, H1), 0.0), 64.0) * 0.32 + pow(max(dot(N, H3), 0.0), 80.0) * 0.16;
-        color += vec3(0.97, 0.99, 1.0) * clearcoat * uSpecularIntensity;
+        // Smooth sweeping liquid-chrome reflection bands (wide + crisp secondary band)
+        float band1 = exp(-pow((fract(diagCoord * 0.62 + tiltDrive * 0.58 + 0.25) - 0.5) * 3.2, 2.0));
+        float band2 = exp(-pow((fract(diagCoord * 0.62 + tiltDrive * 0.58 + 0.76) - 0.5) * 4.4, 2.0)) * 0.68;
+        float specL1 = pow(max(dot(N, H1), 0.0), 6.0);
+        float specL2 = pow(max(dot(N, H2), 0.0), 7.5);
+        float fresnel = pow(1.0 - ndotv, 2.4);
 
-        color += mix(vec3(0.84, 0.92, 1.0), vividRainbow, 0.35) * fresnel * (0.14 + 0.28 * foilMask);
+        // Head-on: clean symmetric mirror-silver with subtle, authentic prismatic edge shimmer;
+        // Tilted: explodes into vivid liquid full-spectrum Silver Prizm rainbow fire!
+        float tiltRamp = smoothstep(0.015, 0.34, tiltAngle);
+        float sweepEnergy = clamp(0.24 + 0.62 * band1 + 0.42 * band2 + 0.32 * specL1 + 0.22 * specL2 + 0.36 * fresnel, 0.0, 1.35);
+
+        // 1) Pure Silver Chrome Diffraction (outer wings, 4 inner beams, PRIZM shield, SCOTTIE BARNES letters)
+        float chromeStrength = chromeMask * uHoloIntensity * sweepEnergy * (0.28 + 0.72 * tiltRamp);
+        // Physically tinted metallic refraction: multiplies silver albedo by vivid spectrum + luminous rainbow sheen
+        vec3 chromeRefract = mix(
+          litColor * (0.58 + 0.82 * rainbow),
+          litColor * 0.48 + rainbow * 0.62,
+          0.52
+        );
+        vec3 color = mix(litColor, chromeRefract, clamp(chromeStrength * 0.88, 0.0, 0.90));
+
+        // 2) Embossed Prizm Silver Dot Sparkle Rings (like neon-green/gold/cyan dots in real Silver Prizm!)
+        vec3 dotRainbow = prizmSpectrum(phaseMain + 0.22 + dotRelief * 0.14);
+        float dotSparkle = dotRelief * (0.35 + 0.85 * band1 + 0.55 * specL1) * (0.35 + 0.65 * tiltRamp);
+        color += mix(vec3(0.95, 0.98, 1.0), dotRainbow, 0.78) * dotSparkle * uHoloIntensity * 0.36;
+
+        // 3) Subtle Metallic Foil Shimmer on Dark Diamond-Weave & Crimson Pipes (ZERO on Scottie Barnes!)
+        float bgShimmer = subtleFoil * uHoloIntensity * (0.18 + 0.55 * band1 + 0.35 * specL1) * (0.22 + 0.78 * tiltRamp);
+        color += mix(litColor * 0.6 + vec3(0.18), rainbow, 0.55) * bgShimmer * 0.30;
+
+        // 4) Liquid Mirror-Chrome Specular Highlights on silver surfaces
+        float chromeSpec = pow(max(dot(N, H1), 0.0), 22.0) * 0.68
+                         + pow(max(dot(N, H2), 0.0), 18.0) * 0.42
+                         + pow(max(dot(N, H3), 0.0), 30.0) * 0.34;
+        color += mix(vec3(0.96, 0.98, 1.0), rainbow, 0.48) * chromeSpec * chromeMask * uSpecularIntensity * (0.35 + 0.65 * tiltRamp) * 0.62;
+
+        // 5) Clean glossy Prizm card clearcoat reflection (white specular over whole card incl. player)
+        float clearcoat = pow(max(dot(N, H1), 0.0), 72.0) * 0.26 + pow(max(dot(N, H3), 0.0), 88.0) * 0.14;
+        color += vec3(0.98, 0.99, 1.0) * clearcoat * uSpecularIntensity;
+
+        // 6) Crisp silver-prismatic grazing rim glow
+        color += mix(vec3(0.86, 0.92, 1.0), rainbow, 0.52) * fresnel * (0.04 + 0.30 * chromeMask + 0.10 * subtleFoil);
 
         gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
       }
