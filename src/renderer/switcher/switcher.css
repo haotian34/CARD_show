@@ -198,6 +198,12 @@ body {
   color: #e4f2ff;
 }
 
+.card-badge.base-rc {
+  background: rgba(232, 206, 152, 0.16);
+  border-color: rgba(242, 218, 168, 0.42);
+  color: #f6e7c6;
+}
+
 #switcher-footer {
   padding: 10px 18px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);

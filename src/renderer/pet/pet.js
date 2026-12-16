@@ -11,7 +11,9 @@ let startWinY = 0;
 function applyCardVisual(card) {
   if (!card) return;
   const useSlab = Boolean(card.slabEnabled && card.urls?.slabFront);
+  const isBaseCard = card.shader?.type === 'base_card';
   petEl.classList.toggle('slab-mode', useSlab);
+  petEl.classList.toggle('no-refract', isBaseCard);
   frontImg.src = useSlab ? card.urls.slabFront : card.urls.front;
   frontImg.alt = card.title || card.name || 'Sports Card';
   petEl.title = `${card.title || card.name}\n左键点击查看 3D · 拖动移动位置 · 右键菜单`;

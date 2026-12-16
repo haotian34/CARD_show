@@ -104,6 +104,21 @@ body {
   opacity: 0.72;
 }
 
+/* Non-refractor base card: clean subtle white satin sheen, zero rainbow */
+#card-pet.no-refract .prizm-sheen {
+  mix-blend-mode: screen;
+  background: linear-gradient(
+    118deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.18) 50%,
+    transparent 66%
+  );
+}
+
+#card-pet.no-refract:hover .prizm-sheen {
+  opacity: 0.55;
+}
+
 .chrome-rim {
   position: absolute;
   inset: 0;

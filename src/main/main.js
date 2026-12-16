@@ -194,13 +194,13 @@ function getViewerBounds() {
 
 function getSwitcherBounds() {
   const wa = getActiveDisplay().workArea;
-  const width = Math.min(560, Math.round(wa.width * 0.82));
-  const height = Math.min(430, Math.round(wa.height * 0.76));
+  const width = Math.min(640, Math.round(wa.width * 0.84));
+  const height = Math.min(436, Math.round(wa.height * 0.78));
   return {
-    width,
-    height,
-    x: Math.round(wa.x + (wa.width - width) / 2),
-    y: Math.round(wa.y + (wa.height - height) / 2),
+    width: Math.floor(width / 4) * 4,
+    height: Math.floor(height / 4) * 4,
+    x: Math.floor((wa.x + (wa.width - width) / 2) / 4) * 4,
+    y: Math.floor((wa.y + (wa.height - height) / 2) / 4) * 4,
   };
 }
 

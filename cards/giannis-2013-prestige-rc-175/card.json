@@ -1,0 +1,28 @@
+{
+  "id": "giannis-2013-prestige-rc-175",
+  "name": "Giannis Antetokounmpo",
+  "title": "2013-14 Panini Prestige #175 RC",
+  "badge": "新秀普卡 RC · 裸卡",
+  "team": "Milwaukee Bucks",
+  "year": "2013-14",
+  "set": "Panini Prestige",
+  "cardNumber": "#175",
+  "parallel": "base",
+  "rookie": true,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.032,
+    "cornerRadius": 0.0,
+    "edgeColor": "#e3e6ea"
+  },
+  "slab": null,
+  "shader": {
+    "type": "base_card",
+    "gloss": 0.14
+  }
+}

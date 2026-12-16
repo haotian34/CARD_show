@@ -398,7 +398,70 @@ function createRedCrackedIceFrontMaterial(frontTex, foilMaskTex, shaderCfg = {})
   return mat;
 }
 
+// Authentic non-refractor printed paperboard / satin cardstock shader (zero rainbow / zero foil)
+function createBaseCardFrontMaterial(frontTex, shaderCfg = {}) {
+  const gloss = shaderCfg.gloss ?? 0.14;
+
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uGloss: { value: gloss },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform float uGloss;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.75).rgb;
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.58, 0.85));
+        vec3 L2 = normalize(vec3(0.65, -0.24, 0.72));
+
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+
+        vec3 H1 = normalize(L1 + V);
+
+        // True-to-photo printed cardstock shading (zero color shift, zero haze, zero refraction)
+        float diffuse = 0.74 + 0.22 * ndotl1 + 0.07 * ndotl2;
+        vec3 color = baseColor * diffuse;
+
+        // Subtle satin paper sheen only when angled into the light
+        float tilt = smoothstep(0.04, 0.35, 1.0 - ndotv);
+        float satinSpec = pow(max(dot(N, H1), 0.0), 42.0) * uGloss * (0.25 + 0.75 * tilt);
+        float fresnel = pow(1.0 - ndotv, 3.6) * 0.05;
+        color += vec3(0.98, 0.98, 1.0) * (satinSpec + fresnel);
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+}
+
 function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
+  if (shaderCfg.type === 'base_card') {
+    return createBaseCardFrontMaterial(frontTex, shaderCfg);
+  }
   if (shaderCfg.type === 'red_cracked_ice') {
     return createRedCrackedIceFrontMaterial(frontTex, foilMaskTex, shaderCfg);
   }

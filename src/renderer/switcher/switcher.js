@@ -21,7 +21,9 @@ async function renderCards() {
         ? 'red-ice'
         : card.parallel === 'silver_prizm'
           ? 'silver-prizm'
-          : '';
+          : card.parallel === 'base'
+            ? 'base-rc'
+            : '';
     const subtitle = [card.year, card.set, card.insert, card.cardNumber].filter(Boolean).join(' ');
     const badgeText =
       card.badge ||
