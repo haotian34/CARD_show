@@ -1554,6 +1554,70 @@ function createDiamondCardWellHolePath(cx, cy, width, height, cornerNotch = 0.09
   return hole;
 }
 
+function createOneTouchAcrylicChassisMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+    uniforms: {},
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      varying vec3 vLocalNormal;
+
+      void main() {
+        vLocalNormal = normal;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      varying vec3 vLocalNormal;
+
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.5, 0.65, 0.85));
+        vec3 L2 = normalize(vec3(0.7, -0.25, 0.68));
+        vec3 L3 = normalize(vec3(0.1, 0.88, -0.45));
+
+        float ndotv = abs(dot(N, V));
+        float fresnel = pow(1.0 - clamp(ndotv, 0.0, 1.0), 2.4);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        float isSideOrBevel = 1.0 - smoothstep(0.68, 0.96, abs(vLocalNormal.z));
+
+        // Crystal-clear optical acrylic (cool glassy depth, zero milky chalky whiteness)
+        vec3 flatBase = vec3(0.40, 0.45, 0.52);
+        vec3 edgeBase = vec3(0.56, 0.62, 0.70);
+        vec3 base = mix(flatBase, edgeBase, isSideOrBevel);
+
+        float diff = 0.46 + 0.24 * max(dot(N, L1), 0.0) + 0.14 * max(dot(N, L2), 0.0) + 0.08 * max(dot(N, L3), 0.0);
+        vec3 color = base * diff;
+
+        float spec1 = pow(max(dot(N, H1), 0.0), 68.0) * 0.42;
+        float spec2 = pow(max(dot(N, H2), 0.0), 46.0) * 0.20;
+        float spec3 = pow(max(dot(N, H3), 0.0), 54.0) * 0.16;
+        color += vec3(0.86, 0.91, 0.98) * (spec1 + spec2 + spec3);
+        color += vec3(0.76, 0.84, 0.94) * fresnel * (0.18 + 0.26 * isSideOrBevel);
+
+        float alpha = mix(0.18, 0.44, isSideOrBevel) + fresnel * 0.22 + spec1 * 0.18;
+        alpha = clamp(alpha, 0.14, 0.72);
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), alpha);
+      }
+    `,
+  });
+}
+
 function createOneTouchGlassPlateMaterial(slabCfg, flipX = false) {
   const halfW = slabCfg.width / 2;
   const halfH = slabCfg.height / 2;
@@ -1617,41 +1681,41 @@ function createOneTouchGlassPlateMaterial(slabCfg, flipX = false) {
         float ndotv = clamp(dot(N, V), 0.0, 1.0);
         float fresnel = pow(1.0 - ndotv, 2.8);
 
-        // Ultra-clear optical acrylic over card center; reflections emerge cleanly on tilt
+        // Ultra-clear optical acrylic over card center; restrained glass reflection on tilt (never milky white)
         vec3 R = reflect(-V, N);
         float diag = (vUv.x * 0.85 + vUv.y * 0.55) + R.x * 0.72 - R.y * 0.45;
-        float glassStreak1 = exp(-pow((fract(diag * 0.52 + 0.14) - 0.5) * 8.2, 2.0)) * 0.22;
-        float glassStreak2 = exp(-pow((fract(diag * 0.52 + 0.57) - 0.5) * 15.0, 2.0)) * 0.12;
-        float tiltMask = smoothstep(0.04, 0.36, 1.0 - ndotv) * 0.88 + 0.08;
+        float glassStreak1 = exp(-pow((fract(diag * 0.52 + 0.14) - 0.5) * 9.5, 2.0)) * 0.11;
+        float glassStreak2 = exp(-pow((fract(diag * 0.52 + 0.57) - 0.5) * 16.0, 2.0)) * 0.055;
+        float tiltMask = smoothstep(0.05, 0.38, 1.0 - ndotv) * 0.85 + 0.06;
 
         // Suppress specular glare directly over the inner card when looking nearly straight-on
         float dCardRaw = sdBox(vLocalXY - vec2(uCardBox.z, uCardBox.w), uCardBox.xy);
         float overCard = 1.0 - smoothstep(-0.04, 0.04, dCardRaw);
-        float cardClearFactor = mix(1.0, 0.28 + 0.72 * smoothstep(0.06, 0.34, 1.0 - ndotv), overCard);
+        float cardClearFactor = mix(1.0, 0.22 + 0.78 * smoothstep(0.08, 0.38, 1.0 - ndotv), overCard);
 
-        float spec = (pow(max(dot(N, H1), 0.0), 96.0) * 0.52 + pow(max(dot(N, H2), 0.0), 64.0) * 0.22) * cardClearFactor;
+        float spec = (pow(max(dot(N, H1), 0.0), 110.0) * 0.32 + pow(max(dot(N, H2), 0.0), 76.0) * 0.14) * cardClearFactor;
 
-        // Outer crystal bevel + inner step groove + recessed card well rim + circular magnet ring
-        float dOuter = sdBox(vLocalXY, uSlabHalfSize - vec2(0.045));
-        float outerRidge = exp(-pow(abs(dOuter) / 0.016, 2.0)) * 0.48;
+        // Subtle crisp optical refraction lines along outer crystal edge, card well, and magnet ring
+        float dOuter = sdBox(vLocalXY, uSlabHalfSize - vec2(0.042));
+        float outerRidge = exp(-pow(abs(dOuter) / 0.014, 2.0)) * 0.34;
 
-        float dOuter2 = sdBox(vLocalXY, uSlabHalfSize - vec2(0.11));
-        float innerBevel = exp(-pow(abs(dOuter2) / 0.012, 2.0)) * 0.26;
+        float dOuter2 = sdBox(vLocalXY, uSlabHalfSize - vec2(0.105));
+        float innerBevel = exp(-pow(abs(dOuter2) / 0.011, 2.0)) * 0.16;
 
-        float dCard = sdBox(vLocalXY - vec2(uCardBox.z, uCardBox.w), uCardBox.xy + vec2(0.032));
-        float cardRim = exp(-pow(abs(dCard) / 0.016, 2.0)) * 0.52;
+        float dCard = sdBox(vLocalXY - vec2(uCardBox.z, uCardBox.w), uCardBox.xy + vec2(0.030));
+        float cardRim = exp(-pow(abs(dCard) / 0.014, 2.0)) * 0.36;
 
-        float dMag = abs(length(vLocalXY - uMagnet.xy) - (uMagnet.z + 0.032));
-        float magRing = exp(-pow(dMag / 0.015, 2.0)) * 0.45;
+        float dMag = abs(length(vLocalXY - uMagnet.xy) - (uMagnet.z + 0.030));
+        float magRing = exp(-pow(dMag / 0.013, 2.0)) * 0.30;
 
         float ridges = clamp(outerRidge + innerBevel + cardRim + magRing, 0.0, 1.0);
-        float ridgeLight = ridges * (0.50 + 0.62 * max(dot(N, H1), 0.0) + 0.45 * fresnel);
+        float ridgeLight = ridges * (0.40 + 0.45 * max(dot(N, H1), 0.0) + 0.35 * fresnel);
 
-        float baseClear = mix(0.045, 0.012, overCard);
-        float glassAlpha = baseClear + (glassStreak1 + glassStreak2) * tiltMask * cardClearFactor + spec * 0.58 + fresnel * 0.28 + ridgeLight * 0.58;
-        glassAlpha = clamp(glassAlpha, 0.0, 0.80);
+        float baseClear = mix(0.022, 0.006, overCard);
+        float glassAlpha = baseClear + (glassStreak1 + glassStreak2) * tiltMask * cardClearFactor + spec * 0.42 + fresnel * 0.16 + ridgeLight * 0.34;
+        glassAlpha = clamp(glassAlpha, 0.0, 0.54);
 
-        vec3 glassColor = vec3(0.94, 0.97, 1.0) * (0.86 + 0.24 * spec) + vec3(0.86, 0.93, 1.0) * ridgeLight * 0.36;
+        vec3 glassColor = vec3(0.84, 0.89, 0.96) * (0.82 + 0.22 * spec) + vec3(0.76, 0.84, 0.94) * ridgeLight * 0.28;
         gl_FragColor = vec4(clamp(glassColor, 0.0, 1.0), glassAlpha);
       }
     `,
@@ -1660,7 +1724,7 @@ function createOneTouchGlassPlateMaterial(slabCfg, flipX = false) {
 
 function createPaniniSealCanvasTexture(kind) {
   const c = document.createElement('canvas');
-  c.width = kind === 'spine' ? 512 : 512;
+  c.width = kind === 'spine' ? 256 : 512;
   c.height = 768;
   const ctx = c.getContext('2d');
   const w = c.width;
@@ -1718,13 +1782,13 @@ function createPaniniSealCanvasTexture(kind) {
     const by = Math.round(h * 0.34);
     const bh = Math.round(h * 0.32);
     ctx.strokeStyle = '#c4242c';
-    ctx.lineWidth = 16;
-    ctx.strokeRect(-24, by, w - 46, bh);
+    ctx.lineWidth = 14;
+    ctx.strokeRect(-18, by, w + 4, bh);
     ctx.fillStyle = '#c4242c';
-    ctx.font = '900 176px "Arial Black", Arial, sans-serif';
+    ctx.font = '900 162px "Arial Black", Arial, sans-serif';
     ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
-    ctx.fillText('INI', 28, h * 0.512);
+    ctx.textAlign = 'center';
+    ctx.fillText('INI', w * 0.46, h * 0.512);
   } else {
     // Back left edge flap (rotated 180 deg): flat edge on left (outer brick edge), rounded tab on right, red solid rounded box with white 'CS'
     drawRoundedTab(false, true);
@@ -1800,9 +1864,9 @@ function createPaniniOneTouchAssembly(card, textures) {
   );
   outerShape.holes.push(diamondWell);
 
-  const bevelT = 0.013;
-  const bevelS = 0.013;
-  const coreDepth = Math.max(0.06, s.thickness - bevelT * 2);
+  const bevelT = 0.009;
+  const bevelS = 0.009;
+  const coreDepth = Math.max(0.05, s.thickness - bevelT * 2);
   const chassisGeom = new THREE.ExtrudeGeometry(outerShape, {
     depth: coreDepth,
     bevelEnabled: true,
@@ -1813,7 +1877,7 @@ function createPaniniOneTouchAssembly(card, textures) {
   });
   chassisGeom.translate(0, 0, -coreDepth / 2);
 
-  const chassisMat = createAcrylicChassisMaterial();
+  const chassisMat = createOneTouchAcrylicChassisMaterial();
   const chassisMesh = new THREE.Mesh(chassisGeom, chassisMat);
   chassisMesh.renderOrder = 1;
   root.add(chassisMesh);
@@ -1824,9 +1888,9 @@ function createPaniniOneTouchAssembly(card, textures) {
   const seamPts = seamShape.getPoints(48).map((p) => new THREE.Vector3(p.x, p.y, 0));
   const seamGeom = new THREE.BufferGeometry().setFromPoints(seamPts);
   const seamMat = new THREE.LineBasicMaterial({
-    color: 0xe8f1fb,
+    color: 0xb4c6dc,
     transparent: true,
-    opacity: 0.48,
+    opacity: 0.26,
   });
   const seamLoop = new THREE.LineLoop(seamGeom, seamMat);
   seamLoop.renderOrder = 2;
@@ -1834,13 +1898,13 @@ function createPaniniOneTouchAssembly(card, textures) {
 
   // 4) Left-side dual interlock hinge posts (matching real horizontal One-Touch)
   const hingeMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe6eef7,
+    color: 0xaab8cc,
     transparent: true,
-    opacity: 0.44,
-    roughness: 0.22,
-    metalness: 0.05,
+    opacity: 0.22,
+    roughness: 0.24,
+    metalness: 0.04,
   });
-  const hingeGeom = new THREE.BoxGeometry(0.11, 0.28, s.thickness * 0.56);
+  const hingeGeom = new THREE.BoxGeometry(0.10, 0.26, s.thickness * 0.56);
   for (const hy of [-0.90, 0.90]) {
     const post = new THREE.Mesh(hingeGeom, hingeMat);
     post.position.set(-halfW + 0.12, hy, 0);
@@ -1853,12 +1917,12 @@ function createPaniniOneTouchAssembly(card, textures) {
   const magY = s.magnetY ?? 0.0;
   const magR = s.magnetRadius ?? 0.155;
 
-  const magnetGeom = new THREE.CylinderGeometry(magR, magR, s.thickness * 0.48, 36);
+  const magnetGeom = new THREE.CylinderGeometry(magR, magR, s.thickness * 0.50, 36);
   magnetGeom.rotateX(Math.PI / 2);
   const magnetMat = new THREE.MeshStandardMaterial({
-    color: 0xdce2ea,
-    metalness: 0.92,
-    roughness: 0.16,
+    color: 0xd0d8e2,
+    metalness: 0.88,
+    roughness: 0.20,
   });
   const magnetMesh = new THREE.Mesh(magnetGeom, magnetMat);
   magnetMesh.position.set(magX, magY, 0);
@@ -1866,11 +1930,11 @@ function createPaniniOneTouchAssembly(card, textures) {
   root.add(magnetMesh);
   meshes.push(magnetMesh);
 
-  const socketGeom = new THREE.RingGeometry(magR + 0.006, magR + 0.036, 36);
+  const socketGeom = new THREE.RingGeometry(magR + 0.006, magR + 0.032, 36);
   const socketMat = new THREE.MeshBasicMaterial({
-    color: 0xd8e2ee,
+    color: 0xaab8cc,
     transparent: true,
-    opacity: 0.38,
+    opacity: 0.22,
     side: THREE.DoubleSide,
     depthWrite: false,
   });

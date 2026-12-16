@@ -70,6 +70,7 @@ function loadPrefs() {
     return {
       ...fallback,
       ...parsed,
+      petSize: 'medium',
       slabOverrides: parsed.slabOverrides && typeof parsed.slabOverrides === 'object' ? parsed.slabOverrides : {},
     };
   } catch {
@@ -532,29 +533,6 @@ function buildContextMenu() {
           petWin.setAlwaysOnTop(prefs.alwaysOnTop, prefs.alwaysOnTop ? 'floating' : 'normal');
         }
       },
-    },
-    {
-      label: '桌宠大小',
-      submenu: [
-        {
-          label: '小号',
-          type: 'radio',
-          checked: prefs.petSize === 'small',
-          click: () => resizePetWindow('small'),
-        },
-        {
-          label: '中号（推荐）',
-          type: 'radio',
-          checked: prefs.petSize === 'medium',
-          click: () => resizePetWindow('medium'),
-        },
-        {
-          label: '大号',
-          type: 'radio',
-          checked: prefs.petSize === 'large',
-          click: () => resizePetWindow('large'),
-        },
-      ],
     },
     {
       label: '重置到右下角',
