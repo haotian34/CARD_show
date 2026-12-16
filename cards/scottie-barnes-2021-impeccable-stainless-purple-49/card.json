@@ -1,0 +1,33 @@
+{
+  "id": "scottie-barnes-2021-impeccable-stainless-purple-49",
+  "name": "Scottie Barnes",
+  "displaySeries": "2021-22 Panini Impeccable Stainless Stars Purple 43/49",
+  "title": "2021-22 Panini Impeccable Stainless Stars Purple Auto 43/49",
+  "team": "Toronto Raptors",
+  "year": "2021-22",
+  "set": "Panini Impeccable",
+  "insert": "Stainless Stars Autographs",
+  "cardNumber": "SA-SBA",
+  "serial": "43/49",
+  "parallel": "stainless_purple",
+  "rookie": true,
+  "autograph": true,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.046,
+    "cornerRadius": 0.118,
+    "edgeColor": "#c8d0d8"
+  },
+  "slab": null,
+  "shader": {
+    "type": "stainless_steel",
+    "metalIntensity": 0.94,
+    "inkGloss": 0.30
+  }
+}

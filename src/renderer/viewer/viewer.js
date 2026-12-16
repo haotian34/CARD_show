@@ -917,12 +917,135 @@ function createToppsChromeRefractorFrontMaterial(frontTex, foilMaskTex, shaderCf
   return mat;
 }
 
+// Authentic Panini Impeccable Stainless Stars solid brushed stainless steel shader (anodized purple + raw brushed steel + blue ink)
+function createStainlessSteelFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const metalIntensity = shaderCfg.metalIntensity ?? 0.94;
+  const inkGloss = shaderCfg.inkGloss ?? 0.30;
+
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uMetalIntensity: { value: metalIntensity },
+      uInkGloss: { value: inkGloss },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldTangent;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        mat3 nMat = mat3(modelMatrix);
+        vWorldNormal = normalize(nMat * normal);
+        vWorldTangent = normalize(nMat * vec3(1.0, 0.0, 0.0));
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uMetalIntensity;
+      uniform float uInkGloss;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldTangent;
+
+      float hash11(float p) {
+        return fract(sin(p * 127.1) * 43758.5453123);
+      }
+
+      float brushedSteelGrain(vec2 uv) {
+        // Fine horizontal hairline brushed stainless steel streaks
+        float row1 = hash11(floor(uv.y * 560.0));
+        float row2 = hash11(floor(uv.y * 280.0 + uv.x * 18.0));
+        return (row1 * 0.65 + row2 * 0.35 - 0.5);
+      }
+
+      // Ward/Kajiya-style anisotropic metallic specular stretched perpendicular to brush lines
+      float anisoSteelSpec(vec3 N, vec3 T, vec3 H, float power) {
+        float tdh = dot(T, H);
+        float sinTH = sqrt(max(0.0, 1.0 - tdh * tdh));
+        float ndh = max(dot(N, H), 0.0);
+        return pow(sinTH, power * 0.45) * pow(ndh, power * 0.55);
+      }
+
+      void main() {
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.75).rgb;
+        vec3 maskSample = texture2D(uFoilMask, vUv).rgb;
+        float metalMask = maskSample.r;
+        float inkMask = smoothstep(0.25, 0.85, maskSample.g);
+        float purpleMask = maskSample.b;
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 T = normalize(vWorldTangent);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.58, 0.85));
+        vec3 L2 = normalize(vec3(0.68, -0.22, 0.70));
+        vec3 L3 = normalize(vec3(0.10, 0.85, 0.52));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float fresnel = pow(1.0 - ndotv, 2.5);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        float grain = brushedSteelGrain(vUv);
+        float diffuse = 0.74 + 0.22 * ndotl1 + 0.06 * ndotl2;
+        vec3 litColor = baseColor * (diffuse + grain * 0.055 * metalMask);
+
+        vec3 R = reflect(-V, N);
+        float tiltAngle = 1.0 - ndotv;
+        float tiltBoost = smoothstep(0.015, 0.30, tiltAngle);
+
+        // Broad brushed-metal directional sweep band gliding across the steel plate
+        float sweepCoord = vUv.x * 0.82 + vUv.y * 0.48 + R.x * 1.35 - R.y * 0.65;
+        float steelBand1 = exp(-pow((fract(sweepCoord * 0.55 + 0.20) - 0.5) * 4.6, 2.0));
+        float steelBand2 = exp(-pow((fract(sweepCoord * 0.55 + 0.68) - 0.5) * 7.2, 2.0)) * 0.62;
+
+        float aniso1 = anisoSteelSpec(N, T, H1, 22.0) * 0.95;
+        float aniso2 = anisoSteelSpec(N, T, H2, 18.0) * 0.68;
+        float aniso3 = anisoSteelSpec(N, T, H3, 28.0) * 0.45;
+        float metalEnergy = (0.48 * (steelBand1 + steelBand2) + 0.72 * (aniso1 + aniso2 + aniso3)) * (0.90 + 0.24 * grain);
+
+        // Anodized royal-violet/magenta sheen on purple steel vs cool platinum-silver sheen on raw steel
+        vec3 rawSilverSheen = vec3(0.92, 0.96, 1.0);
+        vec3 purpleSteelSheen = mix(vec3(0.84, 0.36, 1.0), vec3(1.0, 0.86, 1.0), clamp(steelBand1 * 0.75 + aniso1 * 0.5, 0.0, 1.0));
+        vec3 sheenTint = mix(rawSilverSheen, purpleSteelSheen, purpleMask);
+
+        vec3 color = litColor + sheenTint * metalEnergy * metalMask * uMetalIntensity * (0.08 + 0.92 * tiltBoost) * 0.56;
+
+        // Sharp metallic grazing rim reflection
+        color += mix(vec3(0.82, 0.88, 0.96), vec3(0.90, 0.55, 1.0), purpleMask) * fresnel * (0.03 + 0.32 * metalMask);
+
+        // Subtle crisp glossy sheen on blue Sharpie on-card autograph strokes
+        float inkSpec = (pow(max(dot(N, H1), 0.0), 68.0) * 0.85 + pow(max(dot(N, H3), 0.0), 84.0) * 0.45) * uInkGloss * tiltBoost;
+        color += vec3(0.84, 0.93, 1.0) * inkSpec * inkMask;
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+}
+
 function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
   if (shaderCfg.type === 'base_card') {
     return createBaseCardFrontMaterial(frontTex, shaderCfg);
   }
   if (shaderCfg.type === 'matte_gold_foil') {
     return createMatteGoldFoilFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  }
+  if (shaderCfg.type === 'stainless_steel') {
+    return createStainlessSteelFrontMaterial(frontTex, foilMaskTex, shaderCfg);
   }
   if (shaderCfg.type === 'red_cracked_ice') {
     return createRedCrackedIceFrontMaterial(frontTex, foilMaskTex, shaderCfg);
@@ -939,10 +1062,12 @@ function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
   return createSilverPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg);
 }
 
-function createCardBackMaterial(backTex) {
+function createCardBackMaterial(backTex, shaderCfg = {}) {
+  const isSteelBack = shaderCfg?.type === 'stainless_steel';
   return new THREE.ShaderMaterial({
     uniforms: {
       uBackMap: { value: backTex },
+      uSteelBack: { value: isSteelBack ? 1.0 : 0.0 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -959,10 +1084,15 @@ function createCardBackMaterial(backTex) {
     `,
     fragmentShader: /* glsl */ `
       uniform sampler2D uBackMap;
+      uniform float uSteelBack;
 
       varying vec2 vUv;
       varying vec3 vWorldNormal;
       varying vec3 vWorldPos;
+
+      float hash11(float p) {
+        return fract(sin(p * 127.1) * 43758.5453123);
+      }
 
       void main() {
         vec3 baseColor = texture2D(uBackMap, vUv, -0.75).rgb;
@@ -977,13 +1107,27 @@ function createCardBackMaterial(backTex) {
         float ndotv = clamp(dot(N, V), 0.0, 1.0);
 
         vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
 
         float diffuse = 0.74 + 0.22 * ndotl1 + 0.08 * ndotl2;
         vec3 color = baseColor * diffuse;
 
-        float satinSpec = pow(max(dot(N, H1), 0.0), 42.0) * 0.12;
-        float fresnel = pow(1.0 - ndotv, 3.4) * 0.06;
-        color += vec3(0.98, 0.98, 1.0) * (satinSpec + fresnel);
+        if (uSteelBack > 0.5) {
+          float lum = dot(baseColor, vec3(0.299, 0.587, 0.114));
+          float steelArea = smoothstep(0.28, 0.62, lum);
+          float grain = hash11(floor(vUv.y * 540.0)) - 0.5;
+          float tilt = smoothstep(0.02, 0.32, 1.0 - ndotv);
+          vec3 R = reflect(-V, N);
+          float sweep = exp(-pow((fract((vUv.x * 0.78 + vUv.y * 0.45 + R.x * 1.25 - R.y * 0.60) * 0.55 + 0.25) - 0.5) * 4.8, 2.0));
+          float metalSpec = (pow(max(dot(N, H1), 0.0), 20.0) * 0.75 + pow(max(dot(N, H2), 0.0), 18.0) * 0.50 + sweep * 0.55) * (0.90 + 0.22 * grain);
+          color += baseColor * grain * 0.04 * steelArea;
+          color += vec3(0.92, 0.96, 1.0) * metalSpec * steelArea * (0.08 + 0.92 * tilt) * 0.36;
+          color += vec3(0.86, 0.92, 0.98) * pow(1.0 - ndotv, 2.6) * (0.04 + 0.22 * steelArea);
+        } else {
+          float satinSpec = pow(max(dot(N, H1), 0.0), 42.0) * 0.12;
+          float fresnel = pow(1.0 - ndotv, 3.4) * 0.06;
+          color += vec3(0.98, 0.98, 1.0) * (satinSpec + fresnel);
+        }
 
         gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
       }
@@ -1266,10 +1410,11 @@ function createCardCore(width, height, thickness, cornerRadius, frontTex, backTe
   });
   edgeGeom.translate(0, 0, -innerDepth / 2);
 
+  const isSteel = shaderCfg?.type === 'stainless_steel';
   const edgeMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(edgeHex || '#d9dee6'),
-    metalness: 0.38,
-    roughness: 0.36,
+    metalness: isSteel ? 0.82 : 0.38,
+    roughness: isSteel ? 0.22 : 0.36,
   });
   const edgeMesh = new THREE.Mesh(edgeGeom, edgeMat);
 
@@ -1281,7 +1426,7 @@ function createCardCore(width, height, thickness, cornerRadius, frontTex, backTe
 
   const backGeom = new THREE.ShapeGeometry(shape, cornerRadius > 0.001 ? 12 : 1);
   normalizeShapeUVs(backGeom, width, height);
-  const backMat = createCardBackMaterial(backTex);
+  const backMat = createCardBackMaterial(backTex, shaderCfg);
   const backMesh = new THREE.Mesh(backGeom, backMat);
   backMesh.rotation.y = Math.PI;
   backMesh.position.z = -(thickness / 2 + 0.0005);
