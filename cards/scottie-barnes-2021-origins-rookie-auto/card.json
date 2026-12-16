@@ -1,0 +1,33 @@
+{
+  "id": "scottie-barnes-2021-origins-rookie-auto",
+  "name": "Scottie Barnes",
+  "displaySeries": "2021-22 Panini Origins Rookie Auto",
+  "title": "2021-22 Panini Origins Rookie Autographs #RA-BAR",
+  "team": "Toronto Raptors",
+  "year": "2021-22",
+  "set": "Panini Origins",
+  "insert": "Rookie Autographs",
+  "cardNumber": "RA-BAR",
+  "parallel": "base_auto",
+  "rookie": true,
+  "autograph": true,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.072,
+    "cornerRadius": 0.0,
+    "edgeColor": "#e6e4e0"
+  },
+  "slab": null,
+  "shader": {
+    "type": "matte_gold_foil",
+    "foilIntensity": 0.92,
+    "inkGloss": 0.28,
+    "paperGloss": 0.06
+  }
+}

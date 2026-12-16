@@ -709,9 +709,109 @@ function createGreenRefractorFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}
   return mat;
 }
 
+// Authentic Panini Origins thick matte art-paper cardstock with stamped champagne-gold foil & on-card ink sheen
+function createMatteGoldFoilFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const foilIntensity = shaderCfg.foilIntensity ?? 0.92;
+  const inkGloss = shaderCfg.inkGloss ?? 0.28;
+  const paperGloss = shaderCfg.paperGloss ?? 0.06;
+
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uFoilIntensity: { value: foilIntensity },
+      uInkGloss: { value: inkGloss },
+      uPaperGloss: { value: paperGloss },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uFoilIntensity;
+      uniform float uInkGloss;
+      uniform float uPaperGloss;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      float paperGrain(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      void main() {
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.75).rgb;
+        vec3 maskSample = texture2D(uFoilMask, vUv).rgb;
+        float foilMask = smoothstep(0.08, 0.72, maskSample.r);
+        float inkMask = smoothstep(0.28, 0.85, maskSample.g);
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.45, 0.58, 0.85));
+        vec3 L2 = normalize(vec3(0.66, -0.22, 0.72));
+        vec3 L3 = normalize(vec3(0.12, 0.84, 0.52));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        // True-to-photo velvety matte Origins art-paper diffuse (zero haze, zero plastic glare)
+        float grain = (paperGrain(floor(vUv * vec2(520.0, 720.0))) - 0.5) * 0.014;
+        float diffuse = 0.76 + 0.19 * ndotl1 + 0.06 * ndotl2;
+        vec3 color = baseColor * (diffuse + grain * (1.0 - foilMask));
+
+        float tilt = smoothstep(0.03, 0.34, 1.0 - ndotv);
+        float fresnel = pow(1.0 - ndotv, 3.4);
+
+        // Subtle soft matte-cotton paper sheen only at steeper angles
+        float paperSpec = pow(max(dot(N, H1), 0.0), 26.0) * uPaperGloss * tilt * (1.0 - foilMask);
+        color += vec3(0.98, 0.97, 0.96) * (paperSpec + fresnel * 0.035 * (1.0 - foilMask));
+
+        // Hot-stamped champagne-gold / antique-bronze metallic foil on ORIGINS, RC badge, accent arcs & name
+        vec3 R = reflect(-V, N);
+        float diagSweep = pow(clamp(sin((vUv.x * 2.1 + vUv.y * 0.85 + R.x * 1.45 - R.y * 0.65) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 4.0);
+        float foilSpec =
+          pow(max(dot(N, H1), 0.0), 24.0) * 0.95 +
+          pow(max(dot(N, H2), 0.0), 20.0) * 0.65 +
+          pow(max(dot(N, H3), 0.0), 32.0) * 0.45 +
+          diagSweep * 0.55;
+        vec3 goldTint = mix(vec3(0.96, 0.80, 0.46), vec3(1.0, 0.94, 0.76), clamp(diagSweep * 0.75 + 0.25, 0.0, 1.0));
+        color += goldTint * foilSpec * foilMask * uFoilIntensity * (0.14 + 0.86 * tilt);
+        color += vec3(0.98, 0.86, 0.56) * fresnel * foilMask * 0.30;
+
+        // Crisp glossy sheen on the on-card blue Sharpie autograph strokes
+        float inkSpec = (pow(max(dot(N, H1), 0.0), 68.0) * 0.85 + pow(max(dot(N, H3), 0.0), 84.0) * 0.45) * uInkGloss * tilt;
+        color += vec3(0.86, 0.94, 1.0) * inkSpec * inkMask;
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+}
+
 function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
   if (shaderCfg.type === 'base_card') {
     return createBaseCardFrontMaterial(frontTex, shaderCfg);
+  }
+  if (shaderCfg.type === 'matte_gold_foil') {
+    return createMatteGoldFoilFrontMaterial(frontTex, foilMaskTex, shaderCfg);
   }
   if (shaderCfg.type === 'red_cracked_ice') {
     return createRedCrackedIceFrontMaterial(frontTex, foilMaskTex, shaderCfg);
