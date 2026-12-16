@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' card-asset:; img-src 'self' card-asset: data:; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>切换球星卡</title>
+  <link rel="stylesheet" href="./switcher.css" />
+</head>
+<body>
+  <div id="switcher-panel">
+    <header id="switcher-header">
+      <div class="header-left">
+        <span class="header-title">我的球星卡册</span>
+        <span id="card-count" class="header-count">0 张</span>
+      </div>
+      <button id="close-btn" type="button" aria-label="关闭" title="关闭 (ESC)">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+          <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+      </button>
+    </header>
+
+    <main id="card-grid" aria-label="球星卡列表"></main>
+
+    <footer id="switcher-footer">
+      <span>点击卡片立即切换展示 · ESC 关闭</span>
+    </footer>
+  </div>
+
+  <script src="./switcher.js"></script>
+</body>
+</html>

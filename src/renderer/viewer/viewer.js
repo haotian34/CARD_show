@@ -3,6 +3,7 @@ import * as THREE from '../../../node_modules/three/build/three.module.js';
 const rootEl = document.getElementById('viewer-root');
 const canvas = document.getElementById('card-canvas');
 const closeBtn = document.getElementById('close-btn');
+const switchBtn = document.getElementById('switch-btn');
 const hudTitle = document.getElementById('hud-title');
 
 let renderer;
@@ -76,7 +77,6 @@ function createRectHolePath(cx, cy, width, height, radius = 0.015) {
     hole.closePath();
     return hole;
   }
-  // Clockwise winding for hole
   hole.moveTo(x + r, y);
   hole.quadraticCurveTo(x, y, x, y + r);
   hole.lineTo(x, y + height - r);
@@ -221,6 +221,191 @@ function createSilverPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
   return mat;
 }
 
+// Authentic Panini Red Cracked Ice (红碎冰) Shattered Voronoi Facet Shader
+function createRedCrackedIceFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const holoIntensity = shaderCfg.holoIntensity ?? 0.95;
+  const specularIntensity = shaderCfg.specularIntensity ?? 0.92;
+  const facetScale = shaderCfg.facetScale ?? 6.8;
+  const rainbowScale = shaderCfg.rainbowScale ?? 1.1;
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uHoloIntensity: { value: holoIntensity },
+      uSpecularIntensity: { value: specularIntensity },
+      uFacetScale: { value: facetScale },
+      uRainbowScale: { value: rainbowScale },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldTangent;
+      varying vec3 vWorldBitangent;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        mat3 nMat = mat3(modelMatrix);
+        vWorldNormal = normalize(nMat * normal);
+        vWorldTangent = normalize(nMat * vec3(1.0, 0.0, 0.0));
+        vWorldBitangent = normalize(nMat * vec3(0.0, 1.0, 0.0));
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uHoloIntensity;
+      uniform float uSpecularIntensity;
+      uniform float uFacetScale;
+      uniform float uRainbowScale;
+      uniform float uTime;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldTangent;
+      varying vec3 vWorldBitangent;
+
+      vec2 hash22(vec2 p) {
+        p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+        return fract(sin(p) * 43758.5453);
+      }
+
+      // Cellular Voronoi returning (cellId.x, cellId.y, edgeDist)
+      vec3 crackedIceCell(vec2 uv, float scale) {
+        vec2 p = uv * vec2(scale, scale * 1.4);
+        vec2 n = floor(p);
+        vec2 f = fract(p);
+
+        float md1 = 8.0;
+        float md2 = 8.0;
+        vec2 bestId = vec2(0.0);
+
+        for (int j = -1; j <= 1; j++) {
+          for (int i = -1; i <= 1; i++) {
+            vec2 g = vec2(float(i), float(j));
+            vec2 rnd = hash22(n + g);
+            vec2 o = g + 0.12 + 0.76 * rnd - f;
+            float d = dot(o, o);
+            if (d < md1) {
+              md2 = md1;
+              md1 = d;
+              bestId = n + g;
+            } else if (d < md2) {
+              md2 = d;
+            }
+          }
+        }
+        float edge = sqrt(md2) - sqrt(md1);
+        return vec3(bestId, edge);
+      }
+
+      // Ruby-crimson / molten-gold / prismatic cracked ice spectrum
+      vec3 redIceSpectrum(float t) {
+        vec3 baseRuby = vec3(1.0, 0.22, 0.16);
+        vec3 prism = clamp(vec3(0.62, 0.48, 0.52) + vec3(0.42, 0.45, 0.48) * cos(6.2831853 * (t + vec3(0.0, 0.22, 0.56))), 0.0, 1.0);
+        return mix(baseRuby, prism, 0.58);
+      }
+
+      void main() {
+        vec3 baseColor = texture2D(uFrontMap, vUv).rgb;
+        float foilMask = texture2D(uFoilMask, vUv).r;
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 T = normalize(vWorldTangent);
+        vec3 B = normalize(vWorldBitangent);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.60, 0.85));
+        vec3 L2 = normalize(vec3(0.66, -0.22, 0.72));
+        vec3 L3 = normalize(vec3(0.10, 0.85, 0.52));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float fresnel = pow(1.0 - ndotv, 2.4);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        float diffuse = 0.82 + 0.22 * max(dot(N, L1), 0.0) + 0.10 * max(dot(N, L2), 0.0);
+        vec3 litColor = baseColor * diffuse;
+
+        // Layer 1 (large shattered ice shards) + Layer 2 (finer crystal sub-facets)
+        vec3 cellA = crackedIceCell(vUv, uFacetScale);
+        vec3 cellB = crackedIceCell(vUv * 1.35 + vec2(0.37, 0.19), uFacetScale * 1.45);
+
+        vec2 rndA = hash22(cellA.xy + 11.7);
+        vec2 rndB = hash22(cellB.xy + 53.3);
+
+        // Per-shard tilted facet normals -> each shard catches light at its own angle!
+        vec2 tiltA = (rndA - 0.5) * 0.92;
+        vec2 tiltB = (rndB - 0.5) * 0.75;
+        vec3 facetNA = normalize(N + T * tiltA.x + B * tiltA.y);
+        vec3 facetNB = normalize(N + T * tiltB.x + B * tiltB.y);
+
+        // Crisp shard flashes as you rotate the card
+        float flashA1 = pow(max(dot(facetNA, H1), 0.0), 16.0);
+        float flashA2 = pow(max(dot(facetNA, H2), 0.0), 14.0);
+        float flashA3 = pow(max(dot(facetNA, H3), 0.0), 18.0);
+        float flashA = flashA1 * 1.05 + flashA2 * 0.78 + flashA3 * 0.55;
+
+        float flashB = pow(max(dot(facetNB, H1), 0.0), 22.0) * 0.70 + pow(max(dot(facetNB, H2), 0.0), 18.0) * 0.55;
+
+        // Sharp crystalline edge glint along shard boundaries
+        float crackEdge = (1.0 - smoothstep(0.0, 0.055, cellA.z)) * 0.55 + (1.0 - smoothstep(0.0, 0.05, cellB.z)) * 0.30;
+
+        // Per-shard prismatic color shift driven by view reflection + shard ID
+        vec3 R = reflect(-V, facetNA);
+        float shardPhase = rndA.x * 1.4 + (R.x * 0.9 - R.y * 0.65) * uRainbowScale + vUv.y * 0.45;
+        vec3 shardColorA = redIceSpectrum(shardPhase);
+        vec3 shardColorB = redIceSpectrum(rndB.y * 1.5 + R.x * 1.2 + 0.35);
+
+        // Subtle head-on ruby luster, rich faceted crystal flashes as you tilt!
+        float tiltAngle = 1.0 - ndotv;
+        float tiltBoost = 0.16 + 0.84 * smoothstep(0.05, 0.40, tiltAngle);
+        float lum = dot(baseColor, vec3(0.299, 0.587, 0.114));
+        // Protect bright white lettering (CONTENDERS OPTIC / GIANNIS ANTETOKOUNMPO) from blowing out
+        float textProtect = 1.0 - 0.72 * smoothstep(0.68, 0.90, lum);
+        float darkBoost = (0.68 + 0.48 * (1.0 - lum)) * textProtect;
+
+        vec3 iceGlow = (shardColorA * flashA + shardColorB * flashB * 0.65) * foilMask * uHoloIntensity * tiltBoost * darkBoost;
+        vec3 edgeSparkle = mix(vec3(1.0, 0.38, 0.26), shardColorA, 0.45) * crackEdge * (0.14 + 0.50 * (flashA + fresnel)) * foilMask * uHoloIntensity * textProtect * 0.34;
+
+        // Metallic screen-tint blend so facets look like embedded opti-chrome foil rather than white stickers
+        vec3 screenGlow = 1.0 - (1.0 - litColor) * (1.0 - clamp(iceGlow * 0.58, 0.0, 0.78));
+        vec3 color = mix(litColor, screenGlow, 0.82) + edgeSparkle;
+
+        // Controlled ruby/gold specular pinpoints on angled shards
+        float hotSpark = pow(max(dot(facetNA, H1), 0.0), 56.0) * 0.62 + pow(max(dot(facetNB, H2), 0.0), 48.0) * 0.42;
+        color += mix(vec3(1.0, 0.72, 0.58), shardColorA, 0.45) * hotSpark * foilMask * uSpecularIntensity * tiltBoost * textProtect * 0.48;
+
+        // Global glossy Contenders Optic clearcoat laminate highlight (keeps Giannis crisp and glossy)
+        float clearcoat = pow(max(dot(N, H1), 0.0), 68.0) * 0.28 + pow(max(dot(N, H3), 0.0), 84.0) * 0.14;
+        color += vec3(1.0, 0.96, 0.96) * clearcoat * uSpecularIntensity;
+
+        // Warm red-ruby Fresnel edge sheen
+        color += vec3(1.0, 0.36, 0.28) * fresnel * (0.10 + 0.26 * foilMask);
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+  animatedShaders.push(mat);
+  return mat;
+}
+
+function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
+  if (shaderCfg.type === 'red_cracked_ice') {
+    return createRedCrackedIceFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  }
+  return createSilverPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+}
+
 function createCardBackMaterial(backTex) {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -263,7 +448,7 @@ function createCardBackMaterial(backTex) {
         float diffuse = 0.80 + 0.22 * ndotl1 + 0.10 * ndotl2;
         vec3 color = baseColor * diffuse;
 
-        float satinSpec = pow(max(dot(N, H1), 0.0), 28.0) * 0.14;
+        float satinSpec = pow(max(dot(N, H1), 0.0), 28.0) * 0.16;
         float fresnel = pow(1.0 - ndotv, 3.0) * 0.08;
         color += vec3(0.98, 0.98, 1.0) * (satinSpec + fresnel);
 
@@ -273,7 +458,6 @@ function createCardBackMaterial(backTex) {
   });
 }
 
-// PSA Label shader with security silver-foil lighthouse hologram glint
 function createPsaLabelMaterial(labelTex, holoRect) {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -320,13 +504,11 @@ function createPsaLabelMaterial(labelTex, holoRect) {
         float diffuse = 0.82 + 0.20 * ndotl1 + 0.10 * ndotl2;
         vec3 color = baseColor * diffuse;
 
-        // Subtle metallic sparkle strictly on PSA security silver foil emblem
         float inX = step(uHoloRect.x, vUv.x) * step(vUv.x, uHoloRect.z);
         float inY = step(uHoloRect.y, vUv.y) * step(vUv.y, uHoloRect.w);
         float isFoil = inX * inY;
         if (isFoil > 0.5) {
           float lum = dot(baseColor, vec3(0.299, 0.587, 0.114));
-          // Silver background of PSA seal (exclude dark blue/red letters)
           float silverPart = smoothstep(0.38, 0.62, lum);
           float sparkle = hash21(floor(vUv * vec2(260.0, 90.0)));
           vec3 R = reflect(-V, N);
@@ -341,7 +523,6 @@ function createPsaLabelMaterial(labelTex, holoRect) {
   });
 }
 
-// Translucent injection-molded crystal acrylic chassis shader (thick PSA slab body & walls)
 function createAcrylicChassisMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true,
@@ -388,31 +569,22 @@ function createAcrylicChassisMaterial() {
         vec3 H2 = normalize(L2 + V);
         vec3 H3 = normalize(L3 + V);
 
-        // Distinguish thick side walls / bevels from flat front/back faces
         float isSideOrBevel = 1.0 - smoothstep(0.65, 0.96, abs(vLocalNormal.z));
-
-        // Subtle frosted ultrasonic weld texture around outer acrylic perimeter
         float grain = (microFrost(floor(vLocalPos.xy * 110.0 + vLocalPos.z * 80.0)) - 0.5) * 0.07;
 
-        // Authentic crystal-clear polycarbonate / acrylic base tint (cool icy silver-grey)
         vec3 flatBase = vec3(0.76, 0.79, 0.84);
         vec3 edgeBase = vec3(0.84, 0.88, 0.93);
         vec3 base = mix(flatBase, edgeBase, isSideOrBevel) + grain;
 
-        // Subtle inner molded bevel shading
         float diff = 0.58 + 0.30 * max(dot(N, L1), 0.0) + 0.18 * max(dot(N, L2), 0.0) + 0.12 * max(dot(N, L3), 0.0);
         vec3 color = base * diff;
 
-        // Crisp glossy acrylic specular catchlights on bevels and thick side rails
         float spec1 = pow(max(dot(N, H1), 0.0), 42.0) * 0.95;
         float spec2 = pow(max(dot(N, H2), 0.0), 28.0) * 0.45;
         float spec3 = pow(max(dot(N, H3), 0.0), 36.0) * 0.40;
         color += vec3(0.96, 0.98, 1.0) * (spec1 + spec2 + spec3);
-
-        // Internal acrylic light-piping rim glow
         color += vec3(0.88, 0.94, 1.0) * fresnel * (0.35 + 0.40 * isSideOrBevel);
 
-        // Translucent on flat frosted frame, denser/glassier on thick side walls & grazing bevels
         float alpha = mix(0.48, 0.78, isSideOrBevel) + fresnel * 0.24 + spec1 * 0.22;
         alpha = clamp(alpha, 0.40, 0.94);
 
@@ -422,7 +594,6 @@ function createAcrylicChassisMaterial() {
   });
 }
 
-// Crystal-clear front/back acrylic glass cover plate with real 3D parallax reflections & molded PSA grooves
 function createAcrylicGlassPlateMaterial(slabCfg) {
   const halfW = slabCfg.width / 2;
   const halfH = slabCfg.height / 2;
@@ -434,20 +605,10 @@ function createAcrylicGlassPlateMaterial(slabCfg) {
     uniforms: {
       uSlabHalfSize: { value: new THREE.Vector2(halfW, halfH) },
       uCardBox: {
-        value: new THREE.Vector4(
-          slabCfg.cardWidth / 2,
-          slabCfg.cardHeight / 2,
-          0.0,
-          slabCfg.cardCenterY
-        ),
+        value: new THREE.Vector4(slabCfg.cardWidth / 2, slabCfg.cardHeight / 2, 0.0, slabCfg.cardCenterY),
       },
       uLabelBox: {
-        value: new THREE.Vector4(
-          slabCfg.labelWidth / 2,
-          slabCfg.labelHeight / 2,
-          0.0,
-          slabCfg.labelCenterY
-        ),
+        value: new THREE.Vector4(slabCfg.labelWidth / 2, slabCfg.labelHeight / 2, 0.0, slabCfg.labelCenterY),
       },
     },
     vertexShader: /* glsl */ `
@@ -475,7 +636,6 @@ function createAcrylicGlassPlateMaterial(slabCfg) {
       varying vec3 vWorldNormal;
       varying vec3 vWorldPos;
 
-      // Signed distance to axis-aligned box
       float sdBox(vec2 p, vec2 b) {
         vec2 d = abs(p) - b;
         return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
@@ -493,17 +653,14 @@ function createAcrylicGlassPlateMaterial(slabCfg) {
         float ndotv = clamp(dot(N, V), 0.0, 1.0);
         float fresnel = pow(1.0 - ndotv, 2.8);
 
-        // Moving diagonal studio glass sheen across the clear acrylic surface
         vec3 R = reflect(-V, N);
         float diag = (vUv.x * 0.85 + vUv.y * 0.55) + R.x * 0.65 - R.y * 0.45;
         float glassStreak1 = exp(-pow((fract(diag * 0.55 + 0.15) - 0.5) * 7.5, 2.0)) * 0.24;
         float glassStreak2 = exp(-pow((fract(diag * 0.55 + 0.58) - 0.5) * 14.0, 2.0)) * 0.14;
         float tiltMask = smoothstep(0.03, 0.35, 1.0 - ndotv) * 0.75 + 0.25;
 
-        // Sharp acrylic specular highlight
         float spec = pow(max(dot(N, H1), 0.0), 86.0) * 0.62 + pow(max(dot(N, H2), 0.0), 54.0) * 0.26;
 
-        // Molded PSA acrylic perimeter step-ridge & recessed window bevel lines
         float dOuter = sdBox(vLocalXY, uSlabHalfSize - vec2(0.055));
         float outerRidge = exp(-pow(abs(dOuter) / 0.014, 2.0)) * 0.42;
 
@@ -516,7 +673,6 @@ function createAcrylicGlassPlateMaterial(slabCfg) {
         float dLabel = sdBox(vLocalXY - vec2(uLabelBox.z, uLabelBox.w), uLabelBox.xy + vec2(0.020));
         float labelRim = exp(-pow(abs(dLabel) / 0.013, 2.0)) * 0.44;
 
-        // Subtle horizontal divider groove between label chamber and card chamber
         float divY = abs(vLocalXY.y - 1.33);
         float inSlabX = step(abs(vLocalXY.x), uSlabHalfSize.x - 0.12);
         float dividerGroove = exp(-pow(divY / 0.015, 2.0)) * inSlabX * 0.36;
@@ -524,7 +680,6 @@ function createAcrylicGlassPlateMaterial(slabCfg) {
         float ridges = clamp(outerRidge + innerWeldLine + cardRim + labelRim + dividerGroove, 0.0, 1.0);
         float ridgeLight = ridges * (0.48 + 0.65 * max(dot(N, H1), 0.0) + 0.45 * fresnel);
 
-        // Keep center card/label window ultra-clear so Prizm Silver holo pops cleanly!
         float glassAlpha = 0.025 + (glassStreak1 + glassStreak2) * tiltMask + spec * 0.65 + fresnel * 0.28 + ridgeLight * 0.55;
         glassAlpha = clamp(glassAlpha, 0.0, 0.78);
 
@@ -560,7 +715,7 @@ function createFallbackMaskTexture() {
   return tex;
 }
 
-function createCardCore(width, height, thickness, cornerRadius, frontTex, backTex, foilMaskTex, shaderCfg) {
+function createCardCore(width, height, thickness, cornerRadius, frontTex, backTex, foilMaskTex, shaderCfg, edgeHex) {
   const group = new THREE.Group();
   const shape = createRoundedRectShape(width, height, cornerRadius);
 
@@ -579,7 +734,7 @@ function createCardCore(width, height, thickness, cornerRadius, frontTex, backTe
   edgeGeom.translate(0, 0, -innerDepth / 2);
 
   const edgeMat = new THREE.MeshStandardMaterial({
-    color: 0xd9dee6,
+    color: new THREE.Color(edgeHex || '#d9dee6'),
     metalness: 0.38,
     roughness: 0.36,
   });
@@ -587,7 +742,7 @@ function createCardCore(width, height, thickness, cornerRadius, frontTex, backTe
 
   const frontGeom = new THREE.ShapeGeometry(shape, cornerRadius > 0.001 ? 12 : 1);
   normalizeShapeUVs(frontGeom, width, height);
-  const frontMat = createSilverPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  const frontMat = createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg);
   const frontMesh = new THREE.Mesh(frontGeom, frontMat);
   frontMesh.position.z = thickness / 2 + 0.0005;
 
@@ -607,7 +762,6 @@ function createPsaSlabAssembly(card, textures) {
   const root = new THREE.Group();
   const meshes = [];
 
-  // 1. Sharp-cornered NBA card recessed inside the slab center (real 90-deg corners!)
   const innerCard = createCardCore(
     s.cardWidth,
     s.cardHeight,
@@ -616,7 +770,8 @@ function createPsaSlabAssembly(card, textures) {
     textures.front,
     textures.back,
     textures.foilMask,
-    card.shader
+    card.shader,
+    card.dimensions?.edgeColor
   );
   innerCard.group.position.set(0, s.cardCenterY, 0);
   innerCard.meshes.forEach((m) => {
@@ -625,7 +780,6 @@ function createPsaSlabAssembly(card, textures) {
   root.add(innerCard.group);
   meshes.push(...innerCard.meshes);
 
-  // 2. Real PSA grading label flip recessed inside the top chamber
   if (textures.labelFront && textures.labelBack) {
     const labelGroup = new THREE.Group();
     const labelEdgeGeom = new THREE.BoxGeometry(s.labelWidth, s.labelHeight, s.labelThickness);
@@ -656,7 +810,6 @@ function createPsaSlabAssembly(card, textures) {
     meshes.push(labelEdge, lfMesh, lbMesh);
   }
 
-  // 3. Sculpted 3D translucent acrylic slab chassis (with real recessed card & label chambers)
   const outerShape = createRoundedRectShape(s.width, s.height, s.cornerRadius);
   const cardWellHole = createRectHolePath(0, s.cardCenterY, s.cardWidth + 0.048, s.cardHeight + 0.048, 0.012);
   const labelWellHole = createRectHolePath(0, s.labelCenterY, s.labelWidth + 0.036, s.labelHeight + 0.036, 0.012);
@@ -681,7 +834,6 @@ function createPsaSlabAssembly(card, textures) {
   root.add(chassisMesh);
   meshes.push(chassisMesh);
 
-  // Subtle translucent inner retention tabs holding the card inside the well (authentic PSA detail)
   const tabMat = new THREE.MeshPhysicalMaterial({
     color: 0xe6edf6,
     transparent: true,
@@ -711,7 +863,6 @@ function createPsaSlabAssembly(card, textures) {
     root.add(tab);
   }
 
-  // 4. Crystal-clear front & back acrylic glass plates (real 3D parallax reflections)
   const glassShape = createRoundedRectShape(s.width + bevelS * 1.4, s.height + bevelS * 1.4, s.cornerRadius + 0.008);
   const glassFrontGeom = new THREE.ShapeGeometry(glassShape, 14);
   normalizeShapeUVs(glassFrontGeom, s.width + bevelS * 1.4, s.height + bevelS * 1.4);
@@ -788,12 +939,13 @@ async function buildCard(card) {
     const built = createCardCore(
       dims.width ?? 2.5,
       dims.height ?? 3.5,
-      dims.thickness ?? 0.036,
+      dims.thickness ?? 0.034,
       dims.cornerRadius ?? 0.0,
       frontTex,
       backTex,
       foilMaskTex,
-      card.shader
+      card.shader,
+      dims.edgeColor
     );
     cardGroup = built.group;
     hitMeshes = built.meshes;
@@ -1015,6 +1167,11 @@ function bindEvents() {
     window.cardPet.closeViewer();
   });
 
+  switchBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.cardPet.openSwitcher();
+  });
+
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       window.cardPet.closeViewer();
@@ -1028,6 +1185,11 @@ function bindEvents() {
   window.cardPet.onCardUpdated(async (card) => {
     if (!card) return;
     hudTitle.textContent = card.title || card.name || '3D Sports Card';
+    rotY = -0.45;
+    rotX = 0.1;
+    velY = 0;
+    velX = 0;
+    entranceProgress = isVisible ? 0 : 1;
     await buildCard(card);
   });
 }

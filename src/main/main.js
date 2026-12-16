@@ -5,7 +5,7 @@ const { pathToFileURL } = require('url');
 
 const PROJECT_ROOT = path.resolve(__dirname, '../..');
 const CARDS_DIR = path.join(PROJECT_ROOT, 'cards');
-const DEFAULT_CARD_ID = 'scottie-barnes-prizm-silver';
+const DEFAULT_CARD_ID = 'giannis-contenders-optic-vips-red-ice';
 
 const PET_SIZES_RAW = {
   small: { width: 124, height: 164 },
@@ -34,6 +34,7 @@ protocol.registerSchemesAsPrivileged([
 
 let petWin = null;
 let viewerWin = null;
+let switcherWin = null;
 let tray = null;
 let viewerVisible = false;
 let prefs = null;
@@ -47,13 +48,18 @@ function loadPrefs() {
     activeCardId: DEFAULT_CARD_ID,
     petSize: 'medium',
     alwaysOnTop: true,
-    slabEnabled: true,
+    slabOverrides: {},
     petX: null,
     petY: null,
   };
   try {
     const raw = fs.readFileSync(getPrefsPath(), 'utf-8');
-    return { ...fallback, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    return {
+      ...fallback,
+      ...parsed,
+      slabOverrides: parsed.slabOverrides && typeof parsed.slabOverrides === 'object' ? parsed.slabOverrides : {},
+    };
   } catch {
     return fallback;
   }
@@ -67,22 +73,41 @@ function savePrefs() {
   }
 }
 
-function getPetSizeDimensions(sizeKey = prefs.petSize, slabEnabled = prefs.slabEnabled) {
-  const table = slabEnabled ? PET_SIZES_SLAB : PET_SIZES_RAW;
-  return table[sizeKey] || table.medium;
+function listCardIds() {
+  if (!fs.existsSync(CARDS_DIR)) return [];
+  return fs
+    .readdirSync(CARDS_DIR, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && fs.existsSync(path.join(CARDS_DIR, d.name, 'card.json')))
+    .map((d) => d.name)
+    .sort();
 }
 
-function loadCardConfig(cardId = DEFAULT_CARD_ID) {
-  const cardDir = path.join(CARDS_DIR, cardId);
+function isSlabEnabledForCard(rawCard) {
+  if (!rawCard || !rawCard.slab) return false;
+  if (Object.prototype.hasOwnProperty.call(prefs.slabOverrides, rawCard.id)) {
+    return Boolean(prefs.slabOverrides[rawCard.id]);
+  }
+  return Boolean(rawCard.slab.enabledByDefault);
+}
+
+function loadCardConfig(cardId) {
+  const available = listCardIds();
+  const targetId = available.includes(cardId) ? cardId : available.includes(DEFAULT_CARD_ID) ? DEFAULT_CARD_ID : available[0];
+  if (!targetId) return null;
+
+  const cardDir = path.join(CARDS_DIR, targetId);
   const configPath = path.join(cardDir, 'card.json');
   const raw = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
 
   const assetUrl = (relFile) =>
-    relFile ? `card-asset://local/cards/${encodeURIComponent(cardId)}/${encodeURIComponent(relFile)}` : null;
+    relFile ? `card-asset://local/cards/${encodeURIComponent(targetId)}/${encodeURIComponent(relFile)}` : null;
+
+  const slabEnabled = isSlabEnabledForCard(raw);
 
   return {
     ...raw,
-    slabEnabled: Boolean(prefs.slabEnabled && raw.slab),
+    hasSlab: Boolean(raw.slab),
+    slabEnabled,
     urls: {
       front: assetUrl(raw.assets?.front),
       back: assetUrl(raw.assets?.back),
@@ -92,6 +117,27 @@ function loadCardConfig(cardId = DEFAULT_CARD_ID) {
       labelBack: assetUrl(raw.assets?.labelBack),
     },
   };
+}
+
+function loadAllCards() {
+  return listCardIds()
+    .map((id) => loadCardConfig(id))
+    .filter(Boolean);
+}
+
+function getActiveCard() {
+  const card = loadCardConfig(prefs.activeCardId);
+  if (card && card.id !== prefs.activeCardId) {
+    prefs.activeCardId = card.id;
+    savePrefs();
+  }
+  return card;
+}
+
+function getPetSizeDimensions(sizeKey = prefs.petSize, slabEnabled = null) {
+  const useSlab = slabEnabled !== null ? Boolean(slabEnabled) : Boolean(getActiveCard()?.slabEnabled);
+  const table = useSlab ? PET_SIZES_SLAB : PET_SIZES_RAW;
+  return table[sizeKey] || table.medium;
 }
 
 function getDefaultPetPosition(size) {
@@ -120,18 +166,33 @@ function clampToDisplays(x, y, width, height) {
   };
 }
 
-function getViewerBounds() {
-  let display = screen.getPrimaryDisplay();
+function getActiveDisplay() {
   if (petWin && !petWin.isDestroyed()) {
     const pb = petWin.getBounds();
-    display = screen.getDisplayNearestPoint({
+    return screen.getDisplayNearestPoint({
       x: Math.round(pb.x + pb.width / 2),
       y: Math.round(pb.y + pb.height / 2),
     });
   }
-  const wa = display.workArea;
+  return screen.getPrimaryDisplay();
+}
+
+function getViewerBounds() {
+  const wa = getActiveDisplay().workArea;
   const height = Math.min(780, Math.round(wa.height * 0.88));
   const width = Math.min(680, Math.round(height * 0.88));
+  return {
+    width,
+    height,
+    x: Math.round(wa.x + (wa.width - width) / 2),
+    y: Math.round(wa.y + (wa.height - height) / 2),
+  };
+}
+
+function getSwitcherBounds() {
+  const wa = getActiveDisplay().workArea;
+  const width = Math.min(560, Math.round(wa.width * 0.82));
+  const height = Math.min(430, Math.round(wa.height * 0.76));
   return {
     width,
     height,
@@ -222,6 +283,65 @@ function createViewerWindow() {
   });
 }
 
+function openSwitcher() {
+  const bounds = getSwitcherBounds();
+  if (switcherWin && !switcherWin.isDestroyed()) {
+    switcherWin.setBounds(bounds, false);
+    switcherWin.setAlwaysOnTop(true, 'screen-saver');
+    switcherWin.webContents.send('switcher:refresh');
+    switcherWin.show();
+    switcherWin.focus();
+    return;
+  }
+
+  switcherWin = new BrowserWindow({
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
+    show: false,
+    transparent: true,
+    frame: false,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    hasShadow: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+
+  switcherWin.setAlwaysOnTop(true, 'screen-saver');
+  switcherWin.loadFile(path.join(PROJECT_ROOT, 'src/renderer/switcher/index.html'));
+  switcherWin.once('ready-to-show', () => {
+    if (switcherWin && !switcherWin.isDestroyed()) {
+      switcherWin.show();
+      switcherWin.focus();
+    }
+  });
+  switcherWin.on('blur', () => {
+    if (switcherWin && !switcherWin.isDestroyed() && switcherWin.isVisible()) {
+      switcherWin.hide();
+    }
+  });
+  switcherWin.on('closed', () => {
+    switcherWin = null;
+  });
+}
+
+function closeSwitcher() {
+  if (switcherWin && !switcherWin.isDestroyed()) {
+    switcherWin.hide();
+  }
+}
+
 function openViewer() {
   if (!viewerWin || viewerWin.isDestroyed()) {
     createViewerWindow();
@@ -263,7 +383,7 @@ function toggleViewer() {
   }
 }
 
-function resizePetWindow(sizeKey = prefs.petSize, slabEnabled = prefs.slabEnabled) {
+function resizePetWindow(sizeKey = prefs.petSize, slabEnabled = null) {
   if (!petWin || petWin.isDestroyed()) return;
   const oldBounds = petWin.getBounds();
   const next = getPetSizeDimensions(sizeKey, slabEnabled);
@@ -288,33 +408,81 @@ function resizePetWindow(sizeKey = prefs.petSize, slabEnabled = prefs.slabEnable
   petWin.setMaximumSize(next.width, next.height);
 }
 
-function setSlabEnabled(enabled) {
-  prefs.slabEnabled = Boolean(enabled);
-  savePrefs();
-  resizePetWindow(prefs.petSize, prefs.slabEnabled);
+function updateTrayForCard(card) {
+  if (!tray || !card) return;
+  const cardDir = path.join(CARDS_DIR, card.id);
+  const iconFile = card.slabEnabled && card.assets?.slabFront ? card.assets.slabFront : card.assets?.front;
+  if (iconFile) {
+    const p = path.join(cardDir, iconFile);
+    if (fs.existsSync(p)) {
+      let img = nativeImage.createFromPath(p);
+      if (!img.isEmpty()) {
+        img = img.resize({ width: 32, height: 32, quality: 'best' });
+        tray.setImage(img);
+      }
+    }
+  }
+  tray.setToolTip(`球星卡show · ${card.title || card.name}`);
+}
 
-  const updated = loadCardConfig(prefs.activeCardId);
+function broadcastActiveCard() {
+  const updated = getActiveCard();
+  if (!updated) return;
+  resizePetWindow(prefs.petSize, updated.slabEnabled);
+  updateTrayForCard(updated);
+
   if (petWin && !petWin.isDestroyed()) {
     petWin.webContents.send('card:updated', updated);
   }
   if (viewerWin && !viewerWin.isDestroyed()) {
     viewerWin.webContents.send('card:updated', updated);
   }
+  if (switcherWin && !switcherWin.isDestroyed()) {
+    switcherWin.webContents.send('switcher:refresh');
+  }
+}
+
+function selectActiveCard(cardId) {
+  const available = listCardIds();
+  if (!available.includes(cardId)) return;
+  prefs.activeCardId = cardId;
+  savePrefs();
+  broadcastActiveCard();
+  closeSwitcher();
+}
+
+function setSlabEnabled(enabled) {
+  const card = getActiveCard();
+  if (!card || !card.hasSlab) return;
+  prefs.slabOverrides[card.id] = Boolean(enabled);
+  savePrefs();
+  broadcastActiveCard();
 }
 
 function buildContextMenu() {
-  return Menu.buildFromTemplate([
+  const card = getActiveCard();
+  const template = [
     {
       label: viewerVisible ? '收起 3D 展示' : '打开 3D 展示',
       click: () => toggleViewer(),
     },
-    { type: 'separator' },
     {
+      label: '切换球星卡...',
+      click: () => openSwitcher(),
+    },
+    { type: 'separator' },
+  ];
+
+  if (card?.hasSlab) {
+    template.push({
       label: 'PSA 评级壳（带壳）',
       type: 'checkbox',
-      checked: prefs.slabEnabled,
+      checked: Boolean(card.slabEnabled),
       click: (item) => setSlabEnabled(item.checked),
-    },
+    });
+  }
+
+  template.push(
     {
       label: '始终置顶',
       type: 'checkbox',
@@ -334,19 +502,19 @@ function buildContextMenu() {
           label: '小号',
           type: 'radio',
           checked: prefs.petSize === 'small',
-          click: () => resizePetWindow('small', prefs.slabEnabled),
+          click: () => resizePetWindow('small'),
         },
         {
           label: '中号（推荐）',
           type: 'radio',
           checked: prefs.petSize === 'medium',
-          click: () => resizePetWindow('medium', prefs.slabEnabled),
+          click: () => resizePetWindow('medium'),
         },
         {
           label: '大号',
           type: 'radio',
           checked: prefs.petSize === 'large',
-          click: () => resizePetWindow('large', prefs.slabEnabled),
+          click: () => resizePetWindow('large'),
         },
       ],
     },
@@ -366,19 +534,22 @@ function buildContextMenu() {
     {
       label: '退出球星卡show',
       click: () => app.quit(),
-    },
-  ]);
+    }
+  );
+
+  return Menu.buildFromTemplate(template);
 }
 
 function createTray() {
-  const slabPath = path.join(CARDS_DIR, prefs.activeCardId, 'slab_front.png');
-  const fallbackPath = path.join(CARDS_DIR, prefs.activeCardId, 'front.png');
-  let icon = nativeImage.createFromPath(fs.existsSync(slabPath) ? slabPath : fallbackPath);
+  const card = getActiveCard();
+  const cardDir = path.join(CARDS_DIR, card ? card.id : DEFAULT_CARD_ID);
+  const iconFile = card?.slabEnabled && card?.assets?.slabFront ? card.assets.slabFront : card?.assets?.front || 'front.png';
+  let icon = nativeImage.createFromPath(path.join(cardDir, iconFile));
   if (!icon.isEmpty()) {
     icon = icon.resize({ width: 32, height: 32, quality: 'best' });
   }
   tray = new Tray(icon);
-  tray.setToolTip('球星卡show · Scottie Barnes Prizm Silver PSA 9');
+  tray.setToolTip(`球星卡show · ${card?.title || 'Sports Card Pet'}`);
   tray.on('click', () => toggleViewer());
   tray.on('right-click', () => {
     tray.popUpContextMenu(buildContextMenu());
@@ -398,10 +569,17 @@ function registerProtocol() {
 }
 
 function registerIpc() {
-  ipcMain.handle('card:get-active', () => loadCardConfig(prefs.activeCardId));
+  ipcMain.handle('card:get-active', () => getActiveCard());
+  ipcMain.handle('card:list', () => ({
+    cards: loadAllCards(),
+    activeCardId: getActiveCard()?.id || null,
+  }));
 
+  ipcMain.on('card:select', (_event, cardId) => selectActiveCard(cardId));
   ipcMain.on('pet:toggle-viewer', () => toggleViewer());
   ipcMain.on('viewer:close', () => closeViewer());
+  ipcMain.on('switcher:open', () => openSwitcher());
+  ipcMain.on('switcher:close', () => closeSwitcher());
 
   ipcMain.on('pet:context-menu', () => {
     if (petWin && !petWin.isDestroyed()) {
@@ -412,7 +590,6 @@ function registerIpc() {
   ipcMain.on('pet:drag-move', (_event, { x, y }) => {
     if (!petWin || petWin.isDestroyed()) return;
     const size = getPetSizeDimensions();
-    // Use setBounds with explicit fixed width/height to avoid Electron's Windows fractional-DPI setPosition() growth bug
     petWin.setBounds({
       x: Math.round(x),
       y: Math.round(y),

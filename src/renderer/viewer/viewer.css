@@ -77,22 +77,21 @@ body {
 #card-hud {
   position: absolute;
   left: 50%;
-  bottom: 22px;
+  bottom: 20px;
   transform: translateX(-50%);
-  padding: 7px 16px;
+  padding: 6px 8px 6px 16px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(15, 19, 27, 0.62);
+  background: rgba(15, 19, 27, 0.68);
   backdrop-filter: blur(12px);
-  color: rgba(242, 246, 252, 0.92);
+  color: rgba(242, 246, 252, 0.94);
   font-size: 12px;
   letter-spacing: 0.02em;
   white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 8px;
-  pointer-events: none;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
   transition: opacity 0.28s ease;
 }
 
@@ -102,4 +101,26 @@ body {
 
 .hud-hint {
   color: rgba(210, 222, 238, 0.78);
+}
+
+#switch-btn {
+  margin-left: 4px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.12);
+  color: #f4f7fb;
+  font-size: 11.5px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+#switch-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+#switch-btn:active {
+  transform: scale(0.96);
 }
