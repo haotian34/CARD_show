@@ -1,0 +1,35 @@
+{
+  "id": "scottie-barnes-2021-noir-shadow-signatures-99",
+  "name": "Scottie Barnes",
+  "displaySeries": "2021-22 Panini Noir Shadow Signatures /99",
+  "title": "2021-22 Panini Noir Shadow Signatures #SHA-SBA (20/99)",
+  "team": "Toronto Raptors",
+  "year": "2021-22",
+  "set": "Panini Noir",
+  "insert": "Shadow Signatures",
+  "cardNumber": "SHA-SBA",
+  "parallel": "shadow_signatures_99",
+  "serial": "20/99",
+  "rookie": true,
+  "autograph": true,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.086,
+    "cornerRadius": 0.0,
+    "edgeColor": "#eceae6"
+  },
+  "slab": null,
+  "shader": {
+    "type": "noir_shadow_auto",
+    "foilIntensity": 0.94,
+    "inkGloss": 0.34,
+    "embossStrength": 0.22,
+    "paperGloss": 0.045
+  }
+}

@@ -1192,12 +1192,130 @@ function createNationalTreasuresPatchMaterial(frontTex, foilMaskTex, shaderCfg =
   });
 }
 
+// Authentic Panini Noir Shadow Signatures shader:
+// thick matte-satin white stock + holographic prismatic silver foil + glossy on-card blue Sharpie ink + subtle embossed NOIR relief
+function createNoirShadowAutoFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const foilIntensity = shaderCfg.foilIntensity ?? 0.94;
+  const inkGloss = shaderCfg.inkGloss ?? 0.34;
+  const embossStrength = shaderCfg.embossStrength ?? 0.22;
+  const paperGloss = shaderCfg.paperGloss ?? 0.045;
+
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uFoilIntensity: { value: foilIntensity },
+      uInkGloss: { value: inkGloss },
+      uEmbossStrength: { value: embossStrength },
+      uPaperGloss: { value: paperGloss },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uFoilIntensity;
+      uniform float uInkGloss;
+      uniform float uEmbossStrength;
+      uniform float uPaperGloss;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      float paperGrain(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      vec3 holoSpectrum(float t) {
+        return 0.54 + 0.46 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67)));
+      }
+
+      void main() {
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.55).rgb;
+        vec3 maskSample = texture2D(uFoilMask, vUv).rgb;
+        float foilMask = smoothstep(0.08, 0.68, maskSample.r);
+        float inkMask = smoothstep(0.24, 0.82, maskSample.g);
+        float embossMask = smoothstep(0.10, 0.72, maskSample.b);
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.58, 0.85));
+        vec3 L2 = normalize(vec3(0.68, -0.20, 0.71));
+        vec3 L3 = normalize(vec3(0.10, 0.86, 0.50));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        // Clean gallery-white thick Noir matte-satin cardstock (zero plastic glare on player)
+        float grain = (paperGrain(floor(vUv * vec2(620.0, 860.0))) - 0.5) * 0.008;
+        float diffuse = 0.78 + 0.17 * ndotl1 + 0.06 * ndotl2;
+        vec3 color = baseColor * (diffuse + grain * (1.0 - foilMask));
+
+        float tilt = smoothstep(0.03, 0.34, 1.0 - ndotv);
+        float fresnel = pow(1.0 - ndotv, 3.6);
+
+        // Very subtle cotton-satin sheen only at steeper angles (kept off player & foil)
+        float paperSpec = pow(max(dot(N, H1), 0.0), 32.0) * uPaperGloss * tilt * (1.0 - foilMask);
+        color += vec3(0.99, 0.99, 1.0) * (paperSpec + fresnel * 0.025 * (1.0 - foilMask));
+
+        // Tactile paper-embossed relief bevel on the giant vertical NOIR watermark letters
+        vec3 R = reflect(-V, N);
+        float embossCatch = (0.35 + 0.65 * pow(max(dot(N, H1), 0.0), 18.0)) * (0.25 + 0.75 * tilt);
+        float embossDir = clamp(R.x * 0.6 + R.y * 0.4 + 0.5, 0.0, 1.0);
+        color += vec3(0.97, 0.98, 1.0) * embossMask * embossCatch * embossDir * uEmbossStrength;
+
+        // Holographic prismatic silver foil on SCOTTIE BARNES/RAPTORS, SHADOW SIGNATURES, RC, NOIR logo, bar & 20/99
+        float holoPhase = vUv.y * 1.65 + vUv.x * 0.75 + R.x * 1.15 - R.y * 0.85;
+        vec3 prism = holoSpectrum(holoPhase);
+        vec3 holoSilver = mix(vec3(0.92, 0.95, 1.0), prism, 0.62);
+
+        float sweep = pow(clamp(sin((vUv.x * 1.9 + vUv.y * 1.1 + R.x * 1.5 - R.y * 0.75) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 3.5);
+        float foilSpec =
+          pow(max(dot(N, H1), 0.0), 26.0) * 0.92 +
+          pow(max(dot(N, H2), 0.0), 22.0) * 0.60 +
+          pow(max(dot(N, H3), 0.0), 34.0) * 0.48 +
+          sweep * 0.62;
+
+        color += holoSilver * foilSpec * foilMask * uFoilIntensity * (0.16 + 0.84 * tilt);
+        color += mix(vec3(0.88, 0.94, 1.0), prism, 0.45) * fresnel * foilMask * 0.34;
+
+        // Crisp glossy sheen on the on-card blue Sharpie autograph strokes
+        float inkSpec = (pow(max(dot(N, H1), 0.0), 72.0) * 0.92 + pow(max(dot(N, H3), 0.0), 96.0) * 0.52) * uInkGloss * tilt;
+        color += vec3(0.84, 0.93, 1.0) * inkSpec * inkMask;
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+}
+
 function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
   if (shaderCfg.type === 'base_card') {
     return createBaseCardFrontMaterial(frontTex, shaderCfg);
   }
   if (shaderCfg.type === 'matte_gold_foil') {
     return createMatteGoldFoilFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  }
+  if (shaderCfg.type === 'noir_shadow_auto') {
+    return createNoirShadowAutoFrontMaterial(frontTex, foilMaskTex, shaderCfg);
   }
   if (shaderCfg.type === 'national_treasures_patch') {
     return createNationalTreasuresPatchMaterial(frontTex, foilMaskTex, shaderCfg);
