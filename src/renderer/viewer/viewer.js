@@ -153,7 +153,7 @@ function createSilverPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
       }
 
       void main() {
-        vec4 texSample = texture2D(uFrontMap, vUv);
+        vec4 texSample = texture2D(uFrontMap, vUv, -0.6);
         vec3 baseColor = texSample.rgb;
         float foilMask = texture2D(uFoilMask, vUv).r;
 
@@ -313,7 +313,7 @@ function createRedCrackedIceFrontMaterial(frontTex, foilMaskTex, shaderCfg = {})
       }
 
       void main() {
-        vec3 baseColor = texture2D(uFrontMap, vUv).rgb;
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.6).rgb;
         float foilMask = texture2D(uFoilMask, vUv).r;
 
         vec3 N = normalize(vWorldNormal);
@@ -432,7 +432,7 @@ function createCardBackMaterial(backTex) {
       varying vec3 vWorldPos;
 
       void main() {
-        vec3 baseColor = texture2D(uBackMap, vUv).rgb;
+        vec3 baseColor = texture2D(uBackMap, vUv, -0.6).rgb;
         vec3 N = normalize(vWorldNormal);
         vec3 V = normalize(cameraPosition - vWorldPos);
 
