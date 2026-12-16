@@ -16,22 +16,9 @@ async function renderCards() {
 
     const useSlabThumb = Boolean(card.slabEnabled && card.urls?.slabFront);
     const thumbSrc = useSlabThumb ? card.urls.slabFront : card.urls.front;
-    const badgeClass =
-      card.parallel === 'red_cracked_ice'
-        ? 'red-ice'
-        : card.parallel === 'silver_prizm'
-          ? 'silver-prizm'
-          : card.parallel === 'fractal_shimmer'
-            ? 'fractal'
-            : card.parallel === 'base'
-              ? 'base-rc'
-              : '';
-    const subtitle = [card.year, card.set, card.insert, card.cardNumber].filter(Boolean).join(' ');
-    const badgeText =
-      card.badge ||
-      [card.parallel, card.slabEnabled && card.grade ? `${card.grade.company} ${card.grade.score}` : '裸卡']
-        .filter(Boolean)
-        .join(' · ');
+    const seriesText =
+      card.displaySeries ||
+      [card.year, card.set, card.insert, card.serial].filter(Boolean).join(' ');
 
     item.innerHTML = `
       ${isActive ? '<span class="active-pill">展示中</span>' : ''}
@@ -39,8 +26,7 @@ async function renderCards() {
         <img class="thumb-img ${useSlabThumb ? 'slab' : 'raw'}" src="${thumbSrc}" alt="${card.name}" draggable="false" />
       </div>
       <div class="card-name">${card.name}</div>
-      <div class="card-meta">${subtitle}</div>
-      <span class="card-badge ${badgeClass}">${badgeText}</span>
+      <div class="card-meta">${seriesText}</div>
     `;
 
     const select = () => {
