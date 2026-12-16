@@ -153,7 +153,7 @@ function createSilverPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
       }
 
       void main() {
-        vec4 texSample = texture2D(uFrontMap, vUv, -0.6);
+        vec4 texSample = texture2D(uFrontMap, vUv, -0.75);
         vec3 baseColor = texSample.rgb;
         float foilMask = texture2D(uFoilMask, vUv).r;
 
@@ -315,7 +315,7 @@ function createRedCrackedIceFrontMaterial(frontTex, foilMaskTex, shaderCfg = {})
       }
 
       void main() {
-        vec3 baseColor = texture2D(uFrontMap, vUv, -0.6).rgb;
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.75).rgb;
         float foilMask = texture2D(uFoilMask, vUv).r;
 
         vec3 N = normalize(vWorldNormal);
@@ -334,10 +334,10 @@ function createRedCrackedIceFrontMaterial(frontTex, foilMaskTex, shaderCfg = {})
         vec3 H2 = normalize(L2 + V);
         vec3 H3 = normalize(L3 + V);
 
-        // Preserve 100% original rich blacks & fiery red head-on (no milky diffuse lift!)
+        // Preserve 100% original rich blacks, deep red & natural skin tones head-on
         float ndotl1 = max(dot(N, L1), 0.0);
         float ndotl2 = max(dot(N, L2), 0.0);
-        float diffuse = 0.72 + 0.24 * ndotl1 + 0.08 * ndotl2;
+        float diffuse = 0.70 + 0.24 * ndotl1 + 0.06 * ndotl2;
         vec3 litColor = baseColor * diffuse;
 
         // Layer 1 (large shattered ice shards) + Layer 2 (finer crystal sub-facets)
@@ -383,12 +383,12 @@ function createRedCrackedIceFrontMaterial(frontTex, foilMaskTex, shaderCfg = {})
         float hotSpark = pow(max(dot(facetNA, H1), 0.0), 64.0) * 0.75 + pow(max(dot(facetNB, H2), 0.0), 54.0) * 0.48;
         color += mix(vec3(1.0, 0.62, 0.36), vec3(1.0, 0.92, 0.85), 0.45) * hotSpark * foilMask * uSpecularIntensity * tiltBoost * textProtect * 0.58;
 
-        // Tight opti-chrome gloss highlight (keeps blacks deep, only glints at specular angle)
-        float clearcoat = pow(max(dot(N, H1), 0.0), 96.0) * 0.24 + pow(max(dot(N, H3), 0.0), 110.0) * 0.12;
-        color += vec3(1.0, 0.95, 0.95) * clearcoat * uSpecularIntensity * tiltBoost;
+        // Tight opti-chrome gloss highlight weighted away from player face/body so Giannis never washes out white
+        float clearcoat = pow(max(dot(N, H1), 0.0), 108.0) * 0.22 + pow(max(dot(N, H3), 0.0), 120.0) * 0.10;
+        color += vec3(1.0, 0.95, 0.95) * clearcoat * uSpecularIntensity * tiltBoost * (0.10 + 0.90 * foilMask);
 
-        // Rich ruby rim catchlight only at grazing angles
-        color += vec3(1.0, 0.18, 0.12) * fresnel * (0.08 + 0.26 * foilMask);
+        // Rich ruby rim catchlight only at grazing angles on foil regions
+        color += vec3(1.0, 0.16, 0.10) * fresnel * (0.02 + 0.28 * foilMask);
 
         gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
       }
@@ -431,7 +431,7 @@ function createCardBackMaterial(backTex) {
       varying vec3 vWorldPos;
 
       void main() {
-        vec3 baseColor = texture2D(uBackMap, vUv, -0.6).rgb;
+        vec3 baseColor = texture2D(uBackMap, vUv, -0.75).rgb;
         vec3 N = normalize(vWorldNormal);
         vec3 V = normalize(cameraPosition - vWorldPos);
 
@@ -955,6 +955,16 @@ async function buildCard(card) {
   renderer.render(scene, camera);
 }
 
+function syncRendererSize() {
+  if (!renderer || !camera) return;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(w, h, false);
+}
+
 function setupScene() {
   renderer = new THREE.WebGLRenderer({
     canvas,
@@ -963,13 +973,12 @@ function setupScene() {
     powerPreference: 'high-performance',
   });
   renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
 
   scene = new THREE.Scene();
 
   camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 100);
   camera.position.set(0, 0, 10.2);
+  syncRendererSize();
 
   const ambient = new THREE.AmbientLight(0xffffff, 1.05);
   scene.add(ambient);
@@ -1063,6 +1072,7 @@ function setViewerVisible(visible) {
   rootEl.classList.toggle('hidden', !isVisible);
 
   if (isVisible) {
+    syncRendererSize();
     rotY = -0.48;
     rotX = 0.12;
     velY = 0;
@@ -1074,12 +1084,7 @@ function setViewerVisible(visible) {
 
 function bindEvents() {
   window.addEventListener('resize', () => {
-    if (!renderer || !camera) return;
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h, false);
+    syncRendererSize();
   });
 
   canvas.addEventListener('pointerdown', (e) => {

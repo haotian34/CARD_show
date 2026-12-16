@@ -179,13 +179,16 @@ function getActiveDisplay() {
 
 function getViewerBounds() {
   const wa = getActiveDisplay().workArea;
-  const height = Math.min(780, Math.round(wa.height * 0.88));
-  const width = Math.min(680, Math.round(height * 0.88));
+  // Snap width, height, x, y to multiples of 4 so 125%/150%/175% Windows DPI maps 1:1 to exact physical pixels (zero canvas blur)
+  const rawH = Math.min(760, Math.round(wa.height * 0.90));
+  const height = Math.floor(rawH / 4) * 4;
+  const rawW = Math.min(680, Math.round(height * 0.88));
+  const width = Math.floor(rawW / 4) * 4;
   return {
     width,
     height,
-    x: Math.round(wa.x + (wa.width - width) / 2),
-    y: Math.round(wa.y + (wa.height - height) / 2),
+    x: Math.floor((wa.x + (wa.width - width) / 2) / 4) * 4,
+    y: Math.floor((wa.y + (wa.height - height) / 2) / 4) * 4,
   };
 }
 

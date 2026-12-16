@@ -21,6 +21,12 @@ body {
   height: 100%;
   opacity: 1;
   transform: scale(1);
+  background: radial-gradient(
+    ellipse 46% 52% at 50% 49%,
+    rgba(11, 15, 24, 0.62) 0%,
+    rgba(11, 15, 24, 0.30) 56%,
+    rgba(11, 15, 24, 0) 80%
+  );
   transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
