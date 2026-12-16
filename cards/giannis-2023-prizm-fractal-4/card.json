@@ -1,0 +1,33 @@
+{
+  "id": "giannis-2023-prizm-fractal-4",
+  "name": "Giannis Antetokounmpo",
+  "title": "2023-24 Panini Prizm Fractal #4 Prizm",
+  "badge": "分形特卡 Prizm · 裸卡",
+  "team": "Milwaukee Bucks",
+  "year": "2023-24",
+  "set": "Panini Prizm",
+  "insert": "Fractal",
+  "cardNumber": "#4",
+  "parallel": "fractal_shimmer",
+  "rookie": false,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.034,
+    "cornerRadius": 0.0,
+    "edgeColor": "#cfd7e4"
+  },
+  "slab": null,
+  "shader": {
+    "type": "fractal_shimmer",
+    "holoIntensity": 0.94,
+    "specularIntensity": 0.90,
+    "gratingFreq": 145.0,
+    "rainbowScale": 1.35
+  }
+}

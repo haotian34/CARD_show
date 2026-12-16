@@ -194,7 +194,7 @@ function getViewerBounds() {
 
 function getSwitcherBounds() {
   const wa = getActiveDisplay().workArea;
-  const width = Math.min(640, Math.round(wa.width * 0.84));
+  const width = Math.min(784, Math.round(wa.width * 0.86));
   const height = Math.min(436, Math.round(wa.height * 0.78));
   return {
     width: Math.floor(width / 4) * 4,

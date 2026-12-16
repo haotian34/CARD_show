@@ -458,12 +458,148 @@ function createBaseCardFrontMaterial(frontTex, shaderCfg = {}) {
   });
 }
 
+// Authentic 2023-24 Panini Prizm Fractal vertical micro-grating holographic shimmer shader
+function createFractalShimmerFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const holoIntensity = shaderCfg.holoIntensity ?? 0.94;
+  const specularIntensity = shaderCfg.specularIntensity ?? 0.90;
+  const gratingFreq = shaderCfg.gratingFreq ?? 145.0;
+  const rainbowScale = shaderCfg.rainbowScale ?? 1.35;
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uHoloIntensity: { value: holoIntensity },
+      uSpecularIntensity: { value: specularIntensity },
+      uGratingFreq: { value: gratingFreq },
+      uRainbowScale: { value: rainbowScale },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uHoloIntensity;
+      uniform float uSpecularIntensity;
+      uniform float uGratingFreq;
+      uniform float uRainbowScale;
+      uniform float uTime;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      // Vivid electric Prizm rainbow diffraction spectrum (cyan, gold, magenta, emerald, electric blue)
+      vec3 fractalSpectrum(float t) {
+        vec3 a = vec3(0.52, 0.50, 0.54);
+        vec3 b = vec3(0.48, 0.48, 0.46);
+        vec3 c = vec3(1.0, 1.0, 1.0);
+        vec3 d = vec3(0.05, 0.35, 0.68);
+        return clamp(a + b * cos(6.2831853 * (c * t + d)), 0.0, 1.0);
+      }
+
+      void main() {
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.75).rgb;
+        float foilMask = texture2D(uFoilMask, vUv).r;
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.60, 0.85));
+        vec3 L2 = normalize(vec3(0.66, -0.22, 0.72));
+        vec3 L3 = normalize(vec3(0.12, 0.85, 0.52));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float fresnel = pow(1.0 - ndotv, 2.6);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        // Clean high-contrast base lighting (zero fog head-on, keeps Giannis & print razor sharp)
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float diffuse = 0.72 + 0.23 * ndotl1 + 0.06 * ndotl2;
+        vec3 litColor = baseColor * diffuse;
+
+        vec3 R = reflect(-V, N);
+        float tiltAngle = 1.0 - ndotv;
+        float tiltBoost = smoothstep(0.02, 0.32, tiltAngle);
+
+        // Signature vertical holographic diffraction grating lines + fine vertical pixel-sparkle shimmer
+        float colIndex = floor(vUv.x * uGratingFreq);
+        float colPhase = hash21(vec2(colIndex, 3.7));
+        float verticalRib = 0.5 + 0.5 * sin(vUv.x * uGratingFreq * 6.2831853 + R.x * 14.0);
+        float fineSparkle = hash21(floor(vUv * vec2(uGratingFreq * 1.4, uGratingFreq * 2.4)));
+        float sparklePeak = smoothstep(0.55, 0.98, fineSparkle);
+
+        // Radial vortex modulation echoing the Fractal concentric rays
+        vec2 centerVec = vUv - vec2(0.48, 0.45);
+        float radialWave = 0.5 + 0.5 * sin(length(centerVec) * 26.0 - R.x * 5.0 + R.y * 4.0);
+
+        // Gliding horizontal & diagonal holographic rainbow sweep across vertical ridges
+        float specBand1 = pow(max(dot(N, H1), 0.0), 14.0) * 1.05 + pow(max(dot(N, H2), 0.0), 12.0) * 0.78;
+        float sweepWave = pow(clamp(sin((vUv.x * 2.2 + vUv.y * 0.55 + R.x * 1.5 - R.y * 0.65) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 3.0);
+
+        float spectrumPhase = vUv.x * uRainbowScale + R.x * 1.45 - R.y * 0.55 + colPhase * 0.42;
+        vec3 prismColor = fractalSpectrum(spectrumPhase);
+        vec3 prismColor2 = fractalSpectrum(spectrumPhase + 0.28 + radialWave * 0.22);
+
+        float lum = dot(baseColor, vec3(0.299, 0.587, 0.114));
+        float textProtect = 1.0 - 0.68 * smoothstep(0.76, 0.94, lum);
+
+        // Vertical micro-diffraction shimmer bursts as you rotate, ZERO haze when straight-on!
+        float gratingEnergy = (0.35 + 0.65 * verticalRib) * (0.45 * sweepWave + 0.75 * specBand1 + 0.35 * radialWave * sweepWave);
+        vec3 holoGlow = mix(prismColor, prismColor2, 0.45) * gratingEnergy * foilMask * uHoloIntensity * (0.08 + 0.92 * tiltBoost) * textProtect;
+
+        // Crisp vertical glitter micro-pinpoints catching spotlights
+        float glitterFire = sparklePeak * verticalRib * (pow(max(dot(N, H1), 0.0), 22.0) + pow(max(dot(N, H2), 0.0), 18.0) * 0.8 + sweepWave * 0.65);
+        vec3 glitterRGB = mix(prismColor, vec3(1.0), 0.38) * glitterFire * foilMask * uSpecularIntensity * tiltBoost * textProtect * 0.85;
+
+        vec3 color = litColor + holoGlow * 0.62 + glitterRGB;
+
+        // Tight opti-chrome clearcoat weighted off player face/body
+        float clearcoat = pow(max(dot(N, H1), 0.0), 96.0) * 0.22 + pow(max(dot(N, H3), 0.0), 110.0) * 0.12;
+        color += vec3(0.96, 0.99, 1.0) * clearcoat * uSpecularIntensity * tiltBoost * (0.10 + 0.90 * foilMask);
+
+        // Prismatic electric rim glint only at grazing angles on foil regions
+        color += mix(vec3(0.55, 0.85, 1.0), prismColor, 0.6) * fresnel * (0.02 + 0.30 * foilMask);
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+  animatedShaders.push(mat);
+  return mat;
+}
+
 function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
   if (shaderCfg.type === 'base_card') {
     return createBaseCardFrontMaterial(frontTex, shaderCfg);
   }
   if (shaderCfg.type === 'red_cracked_ice') {
     return createRedCrackedIceFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  }
+  if (shaderCfg.type === 'fractal_shimmer') {
+    return createFractalShimmerFrontMaterial(frontTex, foilMaskTex, shaderCfg);
   }
   return createSilverPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg);
 }

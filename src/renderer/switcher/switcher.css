@@ -204,6 +204,12 @@ body {
   color: #f6e7c6;
 }
 
+.card-badge.fractal {
+  background: linear-gradient(120deg, rgba(64, 156, 255, 0.22), rgba(235, 92, 168, 0.22));
+  border-color: rgba(140, 200, 255, 0.50);
+  color: #e6f4ff;
+}
+
 #switcher-footer {
   padding: 10px 18px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
