@@ -1405,24 +1405,24 @@ function createAcrylicChassisMaterial() {
         vec3 H3 = normalize(L3 + V);
 
         float isSideOrBevel = 1.0 - smoothstep(0.65, 0.96, abs(vLocalNormal.z));
-        float grain = (microFrost(floor(vLocalPos.xy * 120.0 + vLocalPos.z * 85.0)) - 0.5) * 0.025;
+        float grain = (microFrost(floor(vLocalPos.xy * 115.0 + vLocalPos.z * 82.0)) - 0.5) * 0.038;
 
-        // Crystal-clear PSA polycarbonate with subtle frosted weld edge (zero chalky whiteness)
-        vec3 flatBase = vec3(0.44, 0.49, 0.56);
-        vec3 edgeBase = vec3(0.60, 0.66, 0.74);
+        // Balanced clear PSA polycarbonate with gentle frosted-white sheen and weld edge
+        vec3 flatBase = vec3(0.58, 0.62, 0.68);
+        vec3 edgeBase = vec3(0.73, 0.78, 0.84);
         vec3 base = mix(flatBase, edgeBase, isSideOrBevel) + grain;
 
-        float diff = 0.48 + 0.24 * max(dot(N, L1), 0.0) + 0.14 * max(dot(N, L2), 0.0) + 0.08 * max(dot(N, L3), 0.0);
+        float diff = 0.52 + 0.26 * max(dot(N, L1), 0.0) + 0.16 * max(dot(N, L2), 0.0) + 0.10 * max(dot(N, L3), 0.0);
         vec3 color = base * diff;
 
-        float spec1 = pow(max(dot(N, H1), 0.0), 64.0) * 0.40;
-        float spec2 = pow(max(dot(N, H2), 0.0), 44.0) * 0.18;
-        float spec3 = pow(max(dot(N, H3), 0.0), 52.0) * 0.14;
-        color += vec3(0.86, 0.91, 0.98) * (spec1 + spec2 + spec3);
-        color += vec3(0.76, 0.84, 0.94) * fresnel * (0.18 + 0.24 * isSideOrBevel);
+        float spec1 = pow(max(dot(N, H1), 0.0), 52.0) * 0.60;
+        float spec2 = pow(max(dot(N, H2), 0.0), 36.0) * 0.28;
+        float spec3 = pow(max(dot(N, H3), 0.0), 44.0) * 0.22;
+        color += vec3(0.92, 0.95, 1.0) * (spec1 + spec2 + spec3);
+        color += vec3(0.84, 0.90, 0.97) * fresnel * (0.25 + 0.30 * isSideOrBevel);
 
-        float alpha = mix(0.20, 0.46, isSideOrBevel) + fresnel * 0.22 + spec1 * 0.16;
-        alpha = clamp(alpha, 0.16, 0.72);
+        float alpha = mix(0.30, 0.58, isSideOrBevel) + fresnel * 0.24 + spec1 * 0.18;
+        alpha = clamp(alpha, 0.24, 0.82);
 
         gl_FragColor = vec4(clamp(color, 0.0, 1.0), alpha);
       }
@@ -1491,42 +1491,42 @@ function createAcrylicGlassPlateMaterial(slabCfg) {
 
         vec3 R = reflect(-V, N);
         float diag = (vUv.x * 0.85 + vUv.y * 0.55) + R.x * 0.65 - R.y * 0.45;
-        float glassStreak1 = exp(-pow((fract(diag * 0.55 + 0.15) - 0.5) * 9.2, 2.0)) * 0.11;
-        float glassStreak2 = exp(-pow((fract(diag * 0.55 + 0.58) - 0.5) * 16.0, 2.0)) * 0.055;
-        float tiltMask = smoothstep(0.05, 0.38, 1.0 - ndotv) * 0.85 + 0.06;
+        float glassStreak1 = exp(-pow((fract(diag * 0.55 + 0.15) - 0.5) * 8.4, 2.0)) * 0.15;
+        float glassStreak2 = exp(-pow((fract(diag * 0.55 + 0.58) - 0.5) * 15.0, 2.0)) * 0.08;
+        float tiltMask = smoothstep(0.04, 0.36, 1.0 - ndotv) * 0.82 + 0.10;
 
-        // Keep straight-on view crystal clear over both inner card and PSA label
+        // Keep straight-on view clear over card & PSA label while preserving subtle glass sheen
         float dCardRaw = sdBox(vLocalXY - vec2(uCardBox.z, uCardBox.w), uCardBox.xy);
         float dLabelRaw = sdBox(vLocalXY - vec2(uLabelBox.z, uLabelBox.w), uLabelBox.xy);
         float overContent = 1.0 - smoothstep(-0.04, 0.04, min(dCardRaw, dLabelRaw));
-        float contentClear = mix(1.0, 0.24 + 0.76 * smoothstep(0.08, 0.38, 1.0 - ndotv), overContent);
+        float contentClear = mix(1.0, 0.34 + 0.66 * smoothstep(0.07, 0.36, 1.0 - ndotv), overContent);
 
-        float spec = (pow(max(dot(N, H1), 0.0), 108.0) * 0.30 + pow(max(dot(N, H2), 0.0), 74.0) * 0.12) * contentClear;
+        float spec = (pow(max(dot(N, H1), 0.0), 96.0) * 0.42 + pow(max(dot(N, H2), 0.0), 64.0) * 0.18) * contentClear;
 
         float dOuter = sdBox(vLocalXY, uSlabHalfSize - vec2(0.055));
-        float outerRidge = exp(-pow(abs(dOuter) / 0.013, 2.0)) * 0.30;
+        float outerRidge = exp(-pow(abs(dOuter) / 0.013, 2.0)) * 0.36;
 
         float dOuter2 = sdBox(vLocalXY, uSlabHalfSize - vec2(0.115));
-        float innerWeldLine = exp(-pow(abs(dOuter2) / 0.010, 2.0)) * 0.16;
+        float innerWeldLine = exp(-pow(abs(dOuter2) / 0.010, 2.0)) * 0.20;
 
         float dCard = sdBox(vLocalXY - vec2(uCardBox.z, uCardBox.w), uCardBox.xy + vec2(0.028));
-        float cardRim = exp(-pow(abs(dCard) / 0.014, 2.0)) * 0.34;
+        float cardRim = exp(-pow(abs(dCard) / 0.014, 2.0)) * 0.42;
 
         float dLabel = sdBox(vLocalXY - vec2(uLabelBox.z, uLabelBox.w), uLabelBox.xy + vec2(0.020));
-        float labelRim = exp(-pow(abs(dLabel) / 0.012, 2.0)) * 0.28;
+        float labelRim = exp(-pow(abs(dLabel) / 0.012, 2.0)) * 0.35;
 
         float divY = abs(vLocalXY.y - 1.33);
         float inSlabX = step(abs(vLocalXY.x), uSlabHalfSize.x - 0.12);
-        float dividerGroove = exp(-pow(divY / 0.014, 2.0)) * inSlabX * 0.24;
+        float dividerGroove = exp(-pow(divY / 0.014, 2.0)) * inSlabX * 0.29;
 
         float ridges = clamp(outerRidge + innerWeldLine + cardRim + labelRim + dividerGroove, 0.0, 1.0);
-        float ridgeLight = ridges * (0.40 + 0.44 * max(dot(N, H1), 0.0) + 0.34 * fresnel);
+        float ridgeLight = ridges * (0.44 + 0.52 * max(dot(N, H1), 0.0) + 0.38 * fresnel);
 
-        float baseClear = mix(0.022, 0.006, overContent);
-        float glassAlpha = baseClear + (glassStreak1 + glassStreak2) * tiltMask * contentClear + spec * 0.40 + fresnel * 0.16 + ridgeLight * 0.32;
-        glassAlpha = clamp(glassAlpha, 0.0, 0.52);
+        float baseClear = mix(0.032, 0.010, overContent);
+        float glassAlpha = baseClear + (glassStreak1 + glassStreak2) * tiltMask * contentClear + spec * 0.48 + fresnel * 0.20 + ridgeLight * 0.40;
+        glassAlpha = clamp(glassAlpha, 0.0, 0.62);
 
-        vec3 glassColor = vec3(0.84, 0.89, 0.96) * (0.82 + 0.22 * spec) + vec3(0.76, 0.84, 0.94) * ridgeLight * 0.28;
+        vec3 glassColor = vec3(0.90, 0.94, 0.99) * (0.85 + 0.24 * spec) + vec3(0.83, 0.89, 0.98) * ridgeLight * 0.32;
         gl_FragColor = vec4(clamp(glassColor, 0.0, 1.0), glassAlpha);
       }
     `,
@@ -2164,9 +2164,9 @@ function createPsaSlabAssembly(card, textures) {
   meshes.push(chassisMesh);
 
   const tabMat = new THREE.MeshPhysicalMaterial({
-    color: 0xaab8cc,
+    color: 0xc8d4e4,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.36,
     roughness: 0.25,
     metalness: 0.04,
   });
