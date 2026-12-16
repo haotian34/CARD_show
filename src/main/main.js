@@ -194,8 +194,10 @@ function getViewerBounds() {
 
 function getSwitcherBounds() {
   const wa = getActiveDisplay().workArea;
+  const count = listCardIds().length;
   const width = Math.min(784, Math.round(wa.width * 0.86));
-  const height = Math.min(416, Math.round(wa.height * 0.78));
+  const targetH = count > 4 ? 660 : 416;
+  const height = Math.min(targetH, Math.round(wa.height * 0.84));
   return {
     width: Math.floor(width / 4) * 4,
     height: Math.floor(height / 4) * 4,
