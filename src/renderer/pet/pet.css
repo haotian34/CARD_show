@@ -59,10 +59,10 @@ body {
   aspect-ratio: 4.28 / 2.94;
   border-radius: 5px;
   box-shadow:
-    0 12px 24px rgba(0, 0, 0, 0.48),
-    0 2px 7px rgba(0, 0, 0, 0.30),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.46),
-    0 0 0 1px rgba(220, 232, 245, 0.48);
+    0 12px 24px rgba(0, 0, 0, 0.44),
+    0 2px 7px rgba(0, 0, 0, 0.26),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 0 0 1px rgba(195, 214, 234, 0.22);
 }
 
 /* PSA Slab outer silhouette */
