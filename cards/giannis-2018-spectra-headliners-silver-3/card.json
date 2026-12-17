@@ -1,0 +1,33 @@
+{
+  "id": "giannis-2018-spectra-headliners-silver-3",
+  "name": "Giannis Antetokounmpo",
+  "displaySeries": "2018-19 Panini Spectra Headliners Silver Prizm",
+  "title": "2018-19 Panini Spectra Headliners #3 Silver Prizm",
+  "team": "Milwaukee Bucks",
+  "year": "2018-19",
+  "set": "Panini Spectra",
+  "insert": "Headliners",
+  "cardNumber": "#3",
+  "parallel": "silver_prizm",
+  "rookie": false,
+  "autograph": false,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.088,
+    "cornerRadius": 0.0,
+    "edgeColor": "#d6dce4"
+  },
+  "slab": null,
+  "shader": {
+    "type": "topps_chrome_refractor",
+    "holoIntensity": 0.96,
+    "specularIntensity": 0.90,
+    "rainbowScale": 1.32
+  }
+}
