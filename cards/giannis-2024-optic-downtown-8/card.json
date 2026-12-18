@@ -1,0 +1,33 @@
+{
+  "id": "giannis-2024-optic-downtown-8",
+  "name": "Giannis Antetokounmpo",
+  "displaySeries": "2024-25 Donruss Optic Downtown!",
+  "title": "2024-25 Panini Donruss Optic Downtown! #8",
+  "team": "Milwaukee Bucks",
+  "year": "2024-25",
+  "set": "Panini Donruss Optic",
+  "insert": "Downtown!",
+  "cardNumber": "8",
+  "parallel": "downtown_ssp",
+  "rookie": false,
+  "autograph": false,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.036,
+    "cornerRadius": 0.0,
+    "edgeColor": "#cfd8d1"
+  },
+  "slab": null,
+  "shader": {
+    "type": "silver_prizm",
+    "holoIntensity": 0.9,
+    "specularIntensity": 0.86,
+    "rainbowScale": 1.28
+  }
+}

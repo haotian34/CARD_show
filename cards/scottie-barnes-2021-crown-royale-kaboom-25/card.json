@@ -1,0 +1,33 @@
+{
+  "id": "scottie-barnes-2021-crown-royale-kaboom-25",
+  "name": "Scottie Barnes",
+  "displaySeries": "2021-22 Crown Royale Kaboom! RC",
+  "title": "2021-22 Panini Crown Royale Kaboom! #25 RC",
+  "team": "Toronto Raptors",
+  "year": "2021-22",
+  "set": "Panini Crown Royale",
+  "insert": "Kaboom!",
+  "cardNumber": "25",
+  "parallel": "kaboom_ssp",
+  "rookie": true,
+  "autograph": false,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.036,
+    "cornerRadius": 0.0,
+    "edgeColor": "#e2e7ed"
+  },
+  "slab": null,
+  "shader": {
+    "type": "kaboom_starburst",
+    "holoIntensity": 0.96,
+    "specularIntensity": 0.92,
+    "rainbowScale": 1.32
+  }
+}

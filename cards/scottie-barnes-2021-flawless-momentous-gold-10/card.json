@@ -1,0 +1,34 @@
+{
+  "id": "scottie-barnes-2021-flawless-momentous-gold-10",
+  "name": "Scottie Barnes",
+  "displaySeries": "2021-22 Panini Flawless Momentous Gold /10",
+  "title": "2021-22 Panini Flawless Momentous Autographs Gold #MMA-SCB (02/10)",
+  "team": "Toronto Raptors",
+  "year": "2021-22",
+  "set": "Panini Flawless",
+  "insert": "Momentous Autographs",
+  "cardNumber": "MMA-SCB",
+  "parallel": "gold_10",
+  "serial": "02/10",
+  "rookie": true,
+  "autograph": true,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.102,
+    "cornerRadius": 0.0,
+    "edgeColor": "#ebe7de"
+  },
+  "slab": null,
+  "shader": {
+    "type": "matte_gold_foil",
+    "foilIntensity": 0.96,
+    "inkGloss": 0.34,
+    "paperGloss": 0.055
+  }
+}

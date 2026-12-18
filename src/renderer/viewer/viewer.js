@@ -1313,7 +1313,172 @@ function createNoirShadowAutoFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}
   });
 }
 
+// Clean 2021-22 Panini Crown Royale Kaboom! Starburst Metallic + Special Blue-Refraction Shader
+// Built on the silky metallic Fanatical sweep: crisp etched silver foil + targeted electric cyan-blue
+// special refraction on the glowing starburst zones matching the real card under light (zero glass look).
+function createKaboomStarburstFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const holoIntensity = shaderCfg.holoIntensity ?? 0.96;
+  const specularIntensity = shaderCfg.specularIntensity ?? 0.92;
+  const rainbowScale = shaderCfg.rainbowScale ?? 1.32;
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uHoloIntensity: { value: holoIntensity },
+      uSpecularIntensity: { value: specularIntensity },
+      uRainbowScale: { value: rainbowScale },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uHoloIntensity;
+      uniform float uSpecularIntensity;
+      uniform float uRainbowScale;
+      uniform float uTime;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      // Silky Topps Chrome / Fanatical metallic prism spectrum (for etched silver foil)
+      vec3 silverHoloSpectrum(float t) {
+        vec3 a = vec3(0.50, 0.48, 0.54);
+        vec3 b = vec3(0.50, 0.50, 0.46);
+        vec3 c = vec3(1.0, 1.0, 1.0);
+        vec3 d = vec3(0.08, 0.40, 0.72);
+        vec3 raw = clamp(a + b * cos(6.2831853 * (c * t + d)), 0.0, 1.0);
+        float l = dot(raw, vec3(0.3333));
+        return clamp(mix(vec3(l), raw, 1.32), 0.0, 1.0);
+      }
+
+      // Special electric cyan-blue -> sapphire -> icy white-cyan -> azure-violet Kaboom diffraction spectrum
+      vec3 kaboomBlueSpectrum(float t) {
+        vec3 cCobalt   = vec3(0.05, 0.44, 0.98);
+        vec3 cElectric = vec3(0.04, 0.86, 1.00);
+        vec3 cIceCyan  = vec3(0.42, 0.96, 1.00);
+        vec3 cPrismInd = vec3(0.36, 0.62, 1.00);
+        float s = fract(t);
+        if (s < 0.28) return mix(cCobalt, cElectric, s / 0.28);
+        if (s < 0.58) return mix(cElectric, cIceCyan, (s - 0.28) / 0.30);
+        if (s < 0.82) return mix(cIceCyan, cPrismInd, (s - 0.58) / 0.24);
+        return mix(cPrismInd, cCobalt, (s - 0.82) / 0.18);
+      }
+
+      void main() {
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.75).rgb;
+        vec3 maskSample = texture2D(uFoilMask, vUv).rgb;
+        float foilMask = maskSample.r;       // 1.0 on starburst foil background, 0.0 strictly on foreground
+        float specialBlue = maskSample.g;    // 1.0 on glowing-blue special-refraction starbursts
+        float relief = maskSample.b;         // Metallic foil contrast / RC letter accent
+        float rcAccent = (1.0 - foilMask) * relief;
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.60, 0.85));
+        vec3 L2 = normalize(vec3(0.66, -0.22, 0.72));
+        vec3 L3 = normalize(vec3(0.12, 0.86, 0.50));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float fresnel = pow(1.0 - ndotv, 2.5);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float diffuse = 0.76 + 0.19 * ndotl1 + 0.06 * ndotl2;
+        vec3 litColor = baseColor * diffuse;
+
+        vec3 R = reflect(-V, N);
+        float tiltAngle = 1.0 - ndotv;
+        float tiltBoost = smoothstep(0.015, 0.28, tiltAngle);
+
+        // Smooth Fanatical-style metallic diagonal sweep wave across the card
+        float diagCoord = vUv.x * 0.84 + vUv.y * 0.48;
+        float waveWarp = sin(vUv.y * 3.8 + R.x * 2.1) * 0.11;
+        float phase = (diagCoord + waveWarp) * uRainbowScale + R.x * 1.45 - R.y * 0.68;
+
+        float band1 = pow(clamp(sin((diagCoord * 1.75 + R.x * 1.55 - R.y * 0.70) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 2.2);
+        float band2 = pow(clamp(sin((vUv.x * 1.35 - vUv.y * 1.10 + R.x * 1.85 + R.y * 0.65) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 2.8);
+        float specBand = pow(max(dot(N, H1), 0.0), 12.0) * 0.95 + pow(max(dot(N, H2), 0.0), 11.0) * 0.72;
+
+        // 1) Etched Metallic Silver Foil (foilMask = 1, specialBlue = 0):
+        //    Pure crisp etched pewter/silver head-on -> sleek Fanatical chrome sweep on tilt
+        vec3 silverPrism = silverHoloSpectrum(phase);
+        vec3 refinedSilverHolo = mix(vec3(0.92, 0.95, 0.99), silverPrism, 0.40);
+        float silverPower = foilMask * (1.0 - specialBlue) * uHoloIntensity
+                          * (0.48 * band1 + 0.72 * specBand + 0.28 * fresnel)
+                          * tiltBoost;
+        vec3 silverChromeTint = mix(litColor * (0.68 + 0.70 * refinedSilverHolo), litColor * 0.74 + refinedSilverHolo * 0.38, 0.46);
+        vec3 color = mix(litColor, silverChromeTint, clamp(silverPower * 0.84, 0.0, 0.74));
+
+        // 2) Special Electric-Blue Starburst Diffraction (foilMask = 1, specialBlue = 1):
+        //    Matches the glowing cyan-blue starburst bursts in the photo!
+        //    Rich electric sapphire-cyan luster -> moving bright metallic azure/cyan flash band on tilt!
+        vec3 bluePrism = kaboomBlueSpectrum(phase * 1.12 + relief * 0.30 + R.x * 0.85);
+        vec3 blueShifted = mix(bluePrism, silverPrism, 0.16 * band2);
+        float blueSweepMod = 0.28 + 0.88 * band1 + 0.95 * specBand + 0.26 * band2;
+        float specialDrive = (0.16 + 0.84 * tiltBoost) * blueSweepMod;
+        float specialStrength = foilMask * specialBlue * uHoloIntensity * specialDrive;
+        vec3 blueFoilTint = mix(
+          litColor * (0.34 + 1.08 * blueShifted),
+          litColor * 0.48 + blueShifted * (0.36 + 0.48 * band1 + 0.24 * relief),
+          0.56
+        );
+        color = mix(color, blueFoilTint, clamp(specialStrength * 0.88, 0.0, 0.92));
+
+        // 3) Crisp Metallic Specular Sweep (gleaming silver highlight on silver, icy cyan-white flash on special bursts)
+        float chromeSpec = pow(max(dot(N, H1), 0.0), 30.0) * 0.68 + pow(max(dot(N, H2), 0.0), 24.0) * 0.46;
+        vec3 specTint = mix(
+          mix(vec3(0.97, 0.98, 1.0), refinedSilverHolo, 0.32),
+          mix(vec3(0.84, 0.98, 1.0), blueShifted, 0.62),
+          specialBlue
+        );
+        color += specTint * chromeSpec * foilMask * uSpecularIntensity * (0.14 + 0.86 * tiltBoost) * (0.45 + 0.55 * relief) * 0.70;
+
+        // 4) Subtle silver-chrome sheen on ROOKIE RC CARD silver lettering
+        if (rcAccent > 0.01) {
+          float rcPower = rcAccent * (0.28 + 0.65 * specBand) * tiltBoost;
+          color = mix(color, litColor * 0.72 + refinedSilverHolo * 0.42, clamp(rcPower * 0.62, 0.0, 0.52));
+        }
+
+        // 5) Crisp glossy clearcoat weighted off player face/body
+        float clearcoat = pow(max(dot(N, H1), 0.0), 96.0) * 0.22 + pow(max(dot(N, H3), 0.0), 110.0) * 0.12;
+        color += vec3(0.97, 0.99, 1.0) * clearcoat * uSpecularIntensity * tiltBoost * (0.08 + 0.92 * foilMask);
+
+        // 6) Grazing metallic silver / electric-cyan rim glint on foil
+        vec3 rimTint = mix(mix(vec3(0.88, 0.93, 0.98), refinedSilverHolo, 0.35), vec3(0.24, 0.88, 1.0), specialBlue * 0.78);
+        color += rimTint * fresnel * (0.02 + 0.34 * foilMask);
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+  animatedShaders.push(mat);
+  return mat;
+}
+
 function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
+  if (shaderCfg.type === 'kaboom_starburst') {
+    return createKaboomStarburstFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  }
   if (shaderCfg.type === 'base_card') {
     return createBaseCardFrontMaterial(frontTex, shaderCfg);
   }
