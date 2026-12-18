@@ -3,13 +3,47 @@
   "version": "0.1.0",
   "description": "3D Sports Card Desktop Pet with Silver Prizm Holo Shader",
   "main": "src/main/main.js",
+  "author": "haotian34",
   "scripts": {
+    "dist": "electron-builder --win portable",
     "start": "node -e \"const {spawn}=require('child_process');const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;const p=spawn(require('electron'),['.'],{stdio:'inherit',env});p.on('close',c=>process.exit(c||0));\""
+  },
+  "build": {
+    "appId": "com.haotian34.cardshow",
+    "productName": "球星卡show",
+    "artifactName": "CardShow-${version}-portable.exe",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "cards/**/*",
+      "assets/**/*",
+      "package.json",
+      "node_modules/three/build/three.module.js",
+      "node_modules/three/package.json"
+    ],
+    "asar": false,
+    "electronDownload": {
+      "mirror": "https://npmmirror.com/mirrors/electron/"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/app-icon.ico"
+    }
   },
   "dependencies": {
     "three": "^0.170.0"
   },
   "devDependencies": {
-    "electron": "^33.2.0"
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
   }
 }
