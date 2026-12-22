@@ -55,12 +55,15 @@ card-pet/
 
 ## 手机版（H5 / PWA）
 
+在线地址：**https://haotian34.github.io/CARD_show/**
+
 `mobile/` 目录是手机浏览器版本，与桌面版共用 `cards/`，导入一张卡两端同时生效：
 
 ```powershell
 cd mobile
 npm run build   # 生成 mobile/dist/，可整目录部署为 HTTPS 静态站点
 npm start       # 本地预览 http://localhost:4173（同 Wi-Fi 手机可访问）
+npm run deploy  # 发布到 GitHub Pages
 ```
 
 详见 [mobile/README.md](mobile/README.md)。

@@ -5,6 +5,7 @@
   "description": "Mobile-first 3D sports card showcase for iOS and Android browsers",
   "scripts": {
     "build": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-mobile.ps1",
-    "start": "node ./scripts/serve.js"
+    "start": "node ./scripts/serve.js",
+    "deploy": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/deploy-pages.ps1"
   }
 }

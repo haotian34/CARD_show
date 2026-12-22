@@ -41,6 +41,16 @@ card-pet/
 └── dist/                  # 构建产物，可直接整目录部署为静态站点
 ```
 
+## 在线地址（GitHub Pages）
+
+手机随时随地打开：**https://haotian34.github.io/CARD_show/**
+
+加了新卡或改了代码后，在 `mobile/` 目录执行：
+
+```powershell
+npm run deploy   # 构建并强制推送 dist/ 到 gh-pages 分支，约 1 分钟后生效
+```
+
 ## 移动端适配说明
 
 - 3D 展厅根据屏幕宽高比和卡片尺寸自动计算相机距离（竖屏手机上的横版卡砖、PSA 壳、裸卡都不会被裁切）
