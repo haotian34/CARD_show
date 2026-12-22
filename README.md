@@ -48,9 +48,22 @@ card-pet/
 │   └── renderer/
 │       ├── pet/             # 桌面悬浮桌宠窗口
 │       └── viewer/          # 屏幕居中 Three.js 3D 展示窗口
+├── mobile/                  # 手机版 H5 / PWA（共用上面的 cards/）
 ├── package.json
 └── 启动桌宠.bat
 ```
+
+## 手机版（H5 / PWA）
+
+`mobile/` 目录是手机浏览器版本，与桌面版共用 `cards/`，导入一张卡两端同时生效：
+
+```powershell
+cd mobile
+npm run build   # 生成 mobile/dist/，可整目录部署为 HTTPS 静态站点
+npm start       # 本地预览 http://localhost:4173（同 Wi-Fi 手机可访问）
+```
+
+详见 [mobile/README.md](mobile/README.md)。
 
 ## 后续规划
 

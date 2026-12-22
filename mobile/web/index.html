@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#070a11" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="球星卡show" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self';" />
+  <title>球星卡show · 掌上 3D 卡册</title>
+  <meta name="description" content="在手机上浏览和旋转你的 3D 球星卡收藏。" />
+  <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials" />
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="ambient ambient-a" aria-hidden="true"></div>
+  <div class="ambient ambient-b" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <div id="app" class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="球星卡show 首页">
+        <span class="brand-mark" aria-hidden="true"><i></i></span>
+        <span class="brand-copy"><b>CARD</b><small>SHOW · 掌上卡册</small></span>
+      </a>
+      <div class="top-actions">
+        <button id="update-button" class="icon-button update-button" type="button" aria-label="检查并更新卡册" title="更新卡册">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.7-4.2M4 4v4h4M4 13a8 8 0 0 0 14.7 4.2M20 20v-4h-4"/></svg>
+        </button>
+        <button id="install-button" class="icon-button install-button" type="button" hidden aria-label="安装到手机桌面">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
+        </button>
+        <button id="share-button" class="icon-button" type="button" aria-label="分享当前卡片">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="hero-section" aria-labelledby="card-name">
+        <div class="section-kicker">
+          <span><i class="live-dot"></i>本期精选</span>
+          <span id="card-index" class="card-index">01 / 16</span>
+        </div>
+
+        <div id="card-stage" class="card-stage">
+          <div class="aura" aria-hidden="true"></div>
+          <div class="orbit orbit-one" aria-hidden="true"></div>
+          <div class="orbit orbit-two" aria-hidden="true"></div>
+          <button id="hero-card" class="hero-card is-loading" type="button" aria-label="打开当前球星卡 3D 展示">
+            <span class="hero-card-surface">
+              <img id="hero-image" src="" alt="" draggable="false" />
+              <span class="hero-sheen" aria-hidden="true"></span>
+              <span class="hero-edge" aria-hidden="true"></span>
+              <span class="hero-loading" aria-hidden="true"></span>
+            </span>
+          </button>
+          <button id="hero-quick-open" class="quick-open" type="button" aria-label="打开 3D 展示">
+            <span>3D</span>
+          </button>
+          <div class="card-floor" aria-hidden="true"></div>
+        </div>
+
+        <div class="card-copy">
+          <div class="card-badge-row">
+            <span id="card-badge" class="card-badge">精选球星卡</span>
+            <span id="card-year" class="card-year"></span>
+          </div>
+          <h1 id="card-name">正在载入卡册…</h1>
+          <p id="card-series" class="card-series"></p>
+          <div class="meta-row">
+            <span id="card-team" class="meta-pill"></span>
+            <span id="card-format" class="meta-pill subtle"></span>
+          </div>
+        </div>
+
+        <div class="primary-actions">
+          <button id="open-viewer" class="primary-button" type="button" disabled>
+            <span class="button-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M8 5.5 18 12 8 18.5z"/></svg>
+            </span>
+            <span><b>进入 3D 展厅</b><small>触摸旋转 · 查看细节</small></span>
+            <svg class="button-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+          </button>
+          <button id="open-library-hero" class="secondary-button" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="7" rx="1.2"/><rect x="14" y="4" width="6" height="7" rx="1.2"/><rect x="4" y="15" width="6" height="5" rx="1.2"/><rect x="14" y="15" width="6" height="5" rx="1.2"/></svg>
+            <span>卡册</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="rail-section" aria-label="最近收藏">
+        <div class="rail-heading">
+          <div><span class="rail-title">我的卡册</span><span id="rail-count" class="rail-count">0 张</span></div>
+          <button id="open-library-rail" class="text-button" type="button">查看全部 <span aria-hidden="true">↗</span></button>
+        </div>
+        <div id="mini-rail" class="mini-rail" role="list"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>一次导入 · 随身浏览</span>
+      <span class="footer-dot"></span>
+      <span>为手机触控优化</span>
+    </footer>
+  </div>
+
+  <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+  <aside id="library-sheet" class="library-sheet" role="dialog" aria-modal="true" aria-labelledby="library-title" aria-hidden="true">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <header class="sheet-header">
+      <div>
+        <p>COLLECTION</p>
+        <h2 id="library-title">我的球星卡册 <span id="sheet-count">0 张</span></h2>
+      </div>
+      <button id="close-library" class="icon-button" type="button" aria-label="关闭卡册">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <div id="library-filters" class="filter-row" aria-label="按球员筛选"></div>
+    <div id="library-grid" class="library-grid"></div>
+  </aside>
+
+  <section id="viewer-root" class="viewer-root hidden" aria-hidden="true">
+    <canvas id="card-canvas"></canvas>
+    <div class="viewer-vignette" aria-hidden="true"></div>
+
+    <header class="viewer-topbar">
+      <button id="close-btn" class="viewer-round-button" type="button" aria-label="关闭 3D 展示">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+      <div class="viewer-brand"><i></i><span>3D CARD ROOM</span></div>
+      <button id="viewer-share" class="viewer-round-button" type="button" aria-label="分享当前卡片">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.3"/><circle cx="6" cy="12" r="2.3"/><circle cx="18" cy="19" r="2.3"/><path d="m8.1 10.8 7.8-4.5M8.1 13.2l7.8 4.5"/></svg>
+      </button>
+    </header>
+
+    <div id="viewer-loading" class="viewer-loading">
+      <span class="viewer-spinner"></span>
+      <span>正在装载卡片</span>
+    </div>
+
+    <div id="card-hud" class="card-hud">
+      <div class="hud-copy">
+        <span class="hud-label">正在展示</span>
+        <span id="hud-title">球星卡 3D 展示</span>
+      </div>
+      <div class="hud-actions">
+        <span class="hud-hint">单指拖动旋转</span>
+        <button id="switch-btn" type="button">切换卡片</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
