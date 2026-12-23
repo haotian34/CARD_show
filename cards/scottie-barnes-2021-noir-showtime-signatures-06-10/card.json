@@ -1,0 +1,35 @@
+{
+  "id": "scottie-barnes-2021-noir-showtime-signatures-06-10",
+  "name": "Scottie Barnes",
+  "displaySeries": "2021-22 Panini Noir Showtime Signatures /10",
+  "title": "2021-22 Panini Noir Showtime Signatures #SHS-SBA Gold (06/10)",
+  "team": "Toronto Raptors",
+  "year": "2021-22",
+  "set": "Panini Noir",
+  "insert": "Showtime Signatures",
+  "cardNumber": "SHS-SBA",
+  "serial": "06/10",
+  "parallel": "showtime_signatures_gold_10",
+  "rookie": true,
+  "autograph": true,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.086,
+    "cornerRadius": 0.0,
+    "edgeColor": "#eceae6"
+  },
+  "slab": null,
+  "shader": {
+    "type": "noir_shadow_auto",
+    "foilIntensity": 0.96,
+    "inkGloss": 0.36,
+    "embossStrength": 0.24,
+    "paperGloss": 0.04
+  }
+}
