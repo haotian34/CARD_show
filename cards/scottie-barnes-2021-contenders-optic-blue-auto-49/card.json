@@ -1,0 +1,35 @@
+{
+  "id": "scottie-barnes-2021-contenders-optic-blue-auto-49",
+  "name": "Scottie Barnes",
+  "displaySeries": "2021-22 Contenders Optic Rookie Ticket Blue Auto 12/49",
+  "title": "2021-22 Panini Contenders Optic Rookie Ticket #121 Blue Auto RC (12/49)",
+  "team": "Toronto Raptors",
+  "year": "2021-22",
+  "set": "Panini Contenders Optic",
+  "insert": "Rookie Ticket Autographs",
+  "cardNumber": "121",
+  "serial": "12/49",
+  "parallel": "blue_auto_49",
+  "rookie": true,
+  "autograph": true,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.036,
+    "cornerRadius": 0.0,
+    "edgeColor": "#cfd6e0"
+  },
+  "slab": null,
+  "shader": {
+    "type": "silver_prizm",
+    "holoIntensity": 0.90,
+    "specularIntensity": 0.86,
+    "rainbowScale": 1.24,
+    "metalness": 0.34
+  }
+}
