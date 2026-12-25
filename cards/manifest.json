@@ -1,0 +1,1084 @@
+{
+    "version":  "1a219371b0",
+    "generatedAt":  "2026-12-25T06:04:20Z",
+    "cards":  [
+                  {
+                      "id":  "aday-mara-2026-topps-crafted-excellence-75",
+                      "name":  "Aday Mara",
+                      "displaySeries":  "2026-27 Topps Crafted Excellence 58/75",
+                      "title":  "2026-27 Topps Crafted Excellence #EX-12 RC (58/75)",
+                      "team":  "Oklahoma City Thunder",
+                      "year":  "2026-27",
+                      "set":  "Topps Basketball",
+                      "insert":  "Crafted Excellence",
+                      "cardNumber":  "EX-12",
+                      "serial":  "58/75",
+                      "parallel":  "crafted_excellence_75",
+                      "rookie":  true,
+                      "autograph":  false,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.036,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#e8e6e0"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "matte_gold_foil",
+                                     "foilIntensity":  0.94,
+                                     "inkGloss":  0.24,
+                                     "paperGloss":  0.055
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/aday-mara-2026-topps-crafted-excellence-75/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/aday-mara-2026-topps-crafted-excellence-75/front.jpg",
+                                   "back":  "cards/aday-mara-2026-topps-crafted-excellence-75/back.jpg",
+                                   "foilMask":  "cards/aday-mara-2026-topps-crafted-excellence-75/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "giannis-2013-prestige-rc-175",
+                      "name":  "Giannis Antetokounmpo",
+                      "displaySeries":  "2013-14 Panini Prestige RC",
+                      "title":  "2013-14 Panini Prestige #175 RC",
+                      "badge":  "新秀普卡 RC · 裸卡",
+                      "team":  "Milwaukee Bucks",
+                      "year":  "2013-14",
+                      "set":  "Panini Prestige",
+                      "cardNumber":  "#175",
+                      "parallel":  "base",
+                      "rookie":  true,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.032,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#e3e6ea"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "base_card",
+                                     "gloss":  0.14
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/giannis-2013-prestige-rc-175/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/giannis-2013-prestige-rc-175/front.jpg",
+                                   "back":  "cards/giannis-2013-prestige-rc-175/back.jpg",
+                                   "foilMask":  null,
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "giannis-2018-spectra-headliners-silver-3",
+                      "name":  "Giannis Antetokounmpo",
+                      "displaySeries":  "2018-19 Panini Spectra Headliners Silver Prizm",
+                      "title":  "2018-19 Panini Spectra Headliners #3 Silver Prizm",
+                      "team":  "Milwaukee Bucks",
+                      "year":  "2018-19",
+                      "set":  "Panini Spectra",
+                      "insert":  "Headliners",
+                      "cardNumber":  "#3",
+                      "parallel":  "silver_prizm",
+                      "rookie":  false,
+                      "autograph":  false,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.072,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#d6dce4"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "topps_chrome_refractor",
+                                     "holoIntensity":  0.96,
+                                     "specularIntensity":  0.90,
+                                     "rainbowScale":  1.32
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/giannis-2018-spectra-headliners-silver-3/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/giannis-2018-spectra-headliners-silver-3/front.jpg",
+                                   "back":  "cards/giannis-2018-spectra-headliners-silver-3/back.jpg",
+                                   "foilMask":  "cards/giannis-2018-spectra-headliners-silver-3/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "giannis-2023-hoops-presentations-6",
+                      "name":  "Giannis Antetokounmpo",
+                      "displaySeries":  "2023-24 Panini Hoops Presentations",
+                      "title":  "2023-24 Panini Hoops Presentations #6 SSP",
+                      "team":  "Milwaukee Bucks",
+                      "year":  "2023-24",
+                      "set":  "Panini NBA Hoops",
+                      "insert":  "Presentations",
+                      "cardNumber":  "6",
+                      "parallel":  "presentations_glitter_ssp",
+                      "rookie":  false,
+                      "autograph":  false,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.030,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#e6e5e0"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "glitter_border",
+                                     "holoIntensity":  0.94,
+                                     "specularIntensity":  0.96,
+                                     "goldFoilIntensity":  0.92,
+                                     "gloss":  0.16,
+                                     "rainbowScale":  1.38
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/giannis-2023-hoops-presentations-6/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/giannis-2023-hoops-presentations-6/front.jpg",
+                                   "back":  "cards/giannis-2023-hoops-presentations-6/back.jpg",
+                                   "foilMask":  "cards/giannis-2023-hoops-presentations-6/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "giannis-2023-prizm-fractal-4",
+                      "name":  "Giannis Antetokounmpo",
+                      "displaySeries":  "2023-24 Panini Prizm Fractal",
+                      "title":  "2023-24 Panini Prizm Fractal #4 Prizm",
+                      "badge":  "分形特卡 Prizm · 裸卡",
+                      "team":  "Milwaukee Bucks",
+                      "year":  "2023-24",
+                      "set":  "Panini Prizm",
+                      "insert":  "Fractal",
+                      "cardNumber":  "#4",
+                      "parallel":  "fractal_shimmer",
+                      "rookie":  false,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.034,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#cfd7e4"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "fractal_shimmer",
+                                     "holoIntensity":  0.94,
+                                     "specularIntensity":  0.90,
+                                     "gratingFreq":  145.0,
+                                     "rainbowScale":  1.35
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/giannis-2023-prizm-fractal-4/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/giannis-2023-prizm-fractal-4/front.jpg",
+                                   "back":  "cards/giannis-2023-prizm-fractal-4/back.jpg",
+                                   "foilMask":  "cards/giannis-2023-prizm-fractal-4/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "giannis-2024-optic-downtown-8",
+                      "name":  "Giannis Antetokounmpo",
+                      "displaySeries":  "2024-25 Donruss Optic Downtown!",
+                      "title":  "2024-25 Panini Donruss Optic Downtown! #8",
+                      "team":  "Milwaukee Bucks",
+                      "year":  "2024-25",
+                      "set":  "Panini Donruss Optic",
+                      "insert":  "Downtown!",
+                      "cardNumber":  "8",
+                      "parallel":  "downtown_ssp",
+                      "rookie":  false,
+                      "autograph":  false,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.036,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#cfd8d1"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "silver_prizm",
+                                     "holoIntensity":  0.9,
+                                     "specularIntensity":  0.86,
+                                     "rainbowScale":  1.28
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/giannis-2024-optic-downtown-8/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/giannis-2024-optic-downtown-8/front.jpg",
+                                   "back":  "cards/giannis-2024-optic-downtown-8/back.jpg",
+                                   "foilMask":  "cards/giannis-2024-optic-downtown-8/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "giannis-2025-topps-chrome-fanatical-2",
+                      "name":  "Giannis Antetokounmpo",
+                      "displaySeries":  "2025-26 Topps Chrome Fanatical",
+                      "title":  "2025-26 Topps Chrome Fanatical #FAN-2",
+                      "team":  "Milwaukee Bucks",
+                      "year":  "2025-26",
+                      "set":  "Topps Chrome",
+                      "insert":  "Fanatical",
+                      "cardNumber":  "FAN-2",
+                      "parallel":  "refractor",
+                      "rookie":  false,
+                      "autograph":  false,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.036,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#cfd3d8"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "topps_chrome_refractor",
+                                     "holoIntensity":  0.96,
+                                     "specularIntensity":  0.92,
+                                     "rainbowScale":  1.32
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/giannis-2025-topps-chrome-fanatical-2/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/giannis-2025-topps-chrome-fanatical-2/front.jpg",
+                                   "back":  "cards/giannis-2025-topps-chrome-fanatical-2/back.jpg",
+                                   "foilMask":  "cards/giannis-2025-topps-chrome-fanatical-2/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "giannis-contenders-optic-vips-red-ice",
+                      "name":  "Giannis Antetokounmpo",
+                      "displaySeries":  "2023-24 Panini Contenders Optic VIPs Red Ice 20/175",
+                      "title":  "2023-24 Contenders Optic VIPs #19 Red Cracked Ice 20/175",
+                      "badge":  "红碎冰 /175 · 裸卡",
+                      "team":  "Milwaukee Bucks",
+                      "year":  "2023-24",
+                      "set":  "Panini Contenders Optic",
+                      "insert":  "VIPs",
+                      "cardNumber":  "#19",
+                      "serial":  "020/175",
+                      "parallel":  "red_cracked_ice",
+                      "rookie":  false,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.034,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#c9b8b4"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "red_cracked_ice",
+                                     "holoIntensity":  0.95,
+                                     "specularIntensity":  0.92,
+                                     "facetScale":  6.8,
+                                     "rainbowScale":  1.1
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/giannis-contenders-optic-vips-red-ice/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/giannis-contenders-optic-vips-red-ice/front.jpg",
+                                   "back":  "cards/giannis-contenders-optic-vips-red-ice/back.jpg",
+                                   "foilMask":  "cards/giannis-contenders-optic-vips-red-ice/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "middleton-2025-topps-chrome-stratospheric-green-99",
+                      "name":  "Khris Middleton",
+                      "displaySeries":  "2025-26 Topps Chrome Stratospheric Signatures Green 27/99",
+                      "title":  "2025-26 Topps Chrome Stratospheric Signatures Green 27/99",
+                      "team":  "Washington Wizards",
+                      "year":  "2025-26",
+                      "set":  "Topps Chrome",
+                      "insert":  "Stratospheric Signatures",
+                      "cardNumber":  "SM-KM",
+                      "serial":  "27/99",
+                      "parallel":  "green_refractor",
+                      "rookie":  false,
+                      "autograph":  true,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.036,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#c6dbd0"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "green_refractor",
+                                     "holoIntensity":  0.90,
+                                     "specularIntensity":  0.88,
+                                     "rainbowScale":  1.25
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/middleton-2025-topps-chrome-stratospheric-green-99/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/middleton-2025-topps-chrome-stratospheric-green-99/front.jpg",
+                                   "back":  "cards/middleton-2025-topps-chrome-stratospheric-green-99/back.jpg",
+                                   "foilMask":  "cards/middleton-2025-topps-chrome-stratospheric-green-99/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "scottie-barnes-2021-contenders-optic-blue-auto-49",
+                      "name":  "Scottie Barnes",
+                      "displaySeries":  "2021-22 Contenders Optic Rookie Ticket Blue Auto 12/49",
+                      "title":  "2021-22 Panini Contenders Optic Rookie Ticket #121 Blue Auto RC (12/49)",
+                      "team":  "Toronto Raptors",
+                      "year":  "2021-22",
+                      "set":  "Panini Contenders Optic",
+                      "insert":  "Rookie Ticket Autographs",
+                      "cardNumber":  "121",
+                      "serial":  "12/49",
+                      "parallel":  "blue_auto_49",
+                      "rookie":  true,
+                      "autograph":  true,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.036,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#cfd6e0"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "silver_prizm",
+                                     "holoIntensity":  0.90,
+                                     "specularIntensity":  0.86,
+                                     "rainbowScale":  1.24,
+                                     "metalness":  0.34
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/scottie-barnes-2021-contenders-optic-blue-auto-49/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/scottie-barnes-2021-contenders-optic-blue-auto-49/front.jpg",
+                                   "back":  "cards/scottie-barnes-2021-contenders-optic-blue-auto-49/back.jpg",
+                                   "foilMask":  "cards/scottie-barnes-2021-contenders-optic-blue-auto-49/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "scottie-barnes-2021-court-kings-blank-slate-18",
+                      "name":  "Scottie Barnes",
+                      "displaySeries":  "2021-22 Court Kings Blank Slate",
+                      "title":  "2021-22 Panini Court Kings Blank Slate #18",
+                      "team":  "Toronto Raptors",
+                      "year":  "2021-22",
+                      "set":  "Panini Court Kings",
+                      "insert":  "Blank Slate",
+                      "cardNumber":  "18",
+                      "parallel":  "blank_slate_ssp",
+                      "rookie":  true,
+                      "autograph":  false,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.062,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#ebe9e4"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "base_card",
+                                     "gloss":  0.08
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/scottie-barnes-2021-court-kings-blank-slate-18/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/scottie-barnes-2021-court-kings-blank-slate-18/front.jpg",
+                                   "back":  "cards/scottie-barnes-2021-court-kings-blank-slate-18/back.jpg",
+                                   "foilMask":  null,
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "scottie-barnes-2021-crown-royale-kaboom-25",
+                      "name":  "Scottie Barnes",
+                      "displaySeries":  "2021-22 Crown Royale Kaboom! RC",
+                      "title":  "2021-22 Panini Crown Royale Kaboom! #25 RC",
+                      "team":  "Toronto Raptors",
+                      "year":  "2021-22",
+                      "set":  "Panini Crown Royale",
+                      "insert":  "Kaboom!",
+                      "cardNumber":  "25",
+                      "parallel":  "kaboom_ssp",
+                      "rookie":  true,
+                      "autograph":  false,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.036,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#e2e7ed"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "kaboom_starburst",
+                                     "holoIntensity":  0.96,
+                                     "specularIntensity":  0.92,
+                                     "rainbowScale":  1.32
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/scottie-barnes-2021-crown-royale-kaboom-25/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/scottie-barnes-2021-crown-royale-kaboom-25/front.jpg",
+                                   "back":  "cards/scottie-barnes-2021-crown-royale-kaboom-25/back.jpg",
+                                   "foilMask":  "cards/scottie-barnes-2021-crown-royale-kaboom-25/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "scottie-barnes-2021-flawless-momentous-gold-10",
+                      "name":  "Scottie Barnes",
+                      "displaySeries":  "2021-22 Panini Flawless Momentous Gold /10",
+                      "title":  "2021-22 Panini Flawless Momentous Autographs Gold #MMA-SCB (02/10)",
+                      "team":  "Toronto Raptors",
+                      "year":  "2021-22",
+                      "set":  "Panini Flawless",
+                      "insert":  "Momentous Autographs",
+                      "cardNumber":  "MMA-SCB",
+                      "parallel":  "gold_10",
+                      "serial":  "02/10",
+                      "rookie":  true,
+                      "autograph":  true,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.102,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#ebe7de"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "matte_gold_foil",
+                                     "foilIntensity":  0.96,
+                                     "inkGloss":  0.34,
+                                     "paperGloss":  0.055
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/scottie-barnes-2021-flawless-momentous-gold-10/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/scottie-barnes-2021-flawless-momentous-gold-10/front.jpg",
+                                   "back":  "cards/scottie-barnes-2021-flawless-momentous-gold-10/back.jpg",
+                                   "foilMask":  "cards/scottie-barnes-2021-flawless-momentous-gold-10/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "scottie-barnes-2021-impeccable-stainless-purple-49",
+                      "name":  "Scottie Barnes",
+                      "displaySeries":  "2021-22 Panini Impeccable Stainless Stars Purple 43/49",
+                      "title":  "2021-22 Panini Impeccable Stainless Stars Purple Auto 43/49",
+                      "team":  "Toronto Raptors",
+                      "year":  "2021-22",
+                      "set":  "Panini Impeccable",
+                      "insert":  "Stainless Stars Autographs",
+                      "cardNumber":  "SA-SBA",
+                      "serial":  "43/49",
+                      "parallel":  "stainless_purple",
+                      "rookie":  true,
+                      "autograph":  true,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png",
+                                     "slabFront":  "slab_front.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.046,
+                                         "cornerRadius":  0.118,
+                                         "edgeColor":  "#c8d0d8"
+                                     },
+                      "slab":  {
+                                   "type":  "panini_onetouch",
+                                   "enabledByDefault":  true,
+                                   "toggleable":  false,
+                                   "width":  2.94,
+                                   "height":  4.28,
+                                   "thickness":  0.21,
+                                   "cornerRadius":  0.065,
+                                   "cardWidth":  2.5,
+                                   "cardHeight":  3.5,
+                                   "cardThickness":  0.046,
+                                   "cardCenterX":  0.0,
+                                   "cardCenterY":  -0.14,
+                                   "magnetX":  0.0,
+                                   "magnetY":  1.84,
+                                   "magnetRadius":  0.155
+                               },
+                      "shader":  {
+                                     "type":  "stainless_steel",
+                                     "metalIntensity":  0.94,
+                                     "inkGloss":  0.30
+                                 },
+                      "hasSlab":  true,
+                      "slabEnabled":  true,
+                      "thumbnail":  "cards/scottie-barnes-2021-impeccable-stainless-purple-49/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/scottie-barnes-2021-impeccable-stainless-purple-49/front.jpg",
+                                   "back":  "cards/scottie-barnes-2021-impeccable-stainless-purple-49/back.jpg",
+                                   "foilMask":  "cards/scottie-barnes-2021-impeccable-stainless-purple-49/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  "cards/scottie-barnes-2021-impeccable-stainless-purple-49/slab-front.png",
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "scottie-barnes-2021-noir-rookie-auto-41-99",
+                      "name":  "Scottie Barnes",
+                      "displaySeries":  "2021-22 Panini Noir Rookie Autographs 41/99",
+                      "title":  "2021-22 Panini Noir Rookie Autographs #399 Gold Ink RC (41/99)",
+                      "team":  "Toronto Raptors",
+                      "year":  "2021-22",
+                      "set":  "Panini Noir",
+                      "insert":  "Rookie Autographs",
+                      "cardNumber":  "399",
+                      "serial":  "41/99",
+                      "parallel":  "rookie_autographs_99",
+                      "rookie":  true,
+                      "autograph":  true,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  3.5,
+                                         "height":  2.5,
+                                         "thickness":  0.086,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#e6e3dd"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "noir_shadow_auto",
+                                     "foilIntensity":  0.96,
+                                     "inkGloss":  0.36,
+                                     "embossStrength":  0.24,
+                                     "paperGloss":  0.04
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/scottie-barnes-2021-noir-rookie-auto-41-99/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/scottie-barnes-2021-noir-rookie-auto-41-99/front.jpg",
+                                   "back":  "cards/scottie-barnes-2021-noir-rookie-auto-41-99/back.jpg",
+                                   "foilMask":  "cards/scottie-barnes-2021-noir-rookie-auto-41-99/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "scottie-barnes-2021-noir-shadow-signatures-99",
+                      "name":  "Scottie Barnes",
+                      "displaySeries":  "2021-22 Panini Noir Shadow Signatures /99",
+                      "title":  "2021-22 Panini Noir Shadow Signatures #SHA-SBA (20/99)",
+                      "team":  "Toronto Raptors",
+                      "year":  "2021-22",
+                      "set":  "Panini Noir",
+                      "insert":  "Shadow Signatures",
+                      "cardNumber":  "SHA-SBA",
+                      "parallel":  "shadow_signatures_99",
+                      "serial":  "20/99",
+                      "rookie":  true,
+                      "autograph":  true,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.086,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#eceae6"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "noir_shadow_auto",
+                                     "foilIntensity":  0.94,
+                                     "inkGloss":  0.34,
+                                     "embossStrength":  0.22,
+                                     "paperGloss":  0.045
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/scottie-barnes-2021-noir-shadow-signatures-99/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/scottie-barnes-2021-noir-shadow-signatures-99/front.jpg",
+                                   "back":  "cards/scottie-barnes-2021-noir-shadow-signatures-99/back.jpg",
+                                   "foilMask":  "cards/scottie-barnes-2021-noir-shadow-signatures-99/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "scottie-barnes-2021-noir-showtime-signatures-06-10",
+                      "name":  "Scottie Barnes",
+                      "displaySeries":  "2021-22 Panini Noir Showtime Signatures /10",
+                      "title":  "2021-22 Panini Noir Showtime Signatures #SHS-SBA Gold (06/10)",
+                      "team":  "Toronto Raptors",
+                      "year":  "2021-22",
+                      "set":  "Panini Noir",
+                      "insert":  "Showtime Signatures",
+                      "cardNumber":  "SHS-SBA",
+                      "serial":  "06/10",
+                      "parallel":  "showtime_signatures_gold_10",
+                      "rookie":  true,
+                      "autograph":  true,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.086,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#eceae6"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "noir_shadow_auto",
+                                     "foilIntensity":  0.96,
+                                     "inkGloss":  0.36,
+                                     "embossStrength":  0.24,
+                                     "paperGloss":  0.04
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/scottie-barnes-2021-noir-showtime-signatures-06-10/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/scottie-barnes-2021-noir-showtime-signatures-06-10/front.jpg",
+                                   "back":  "cards/scottie-barnes-2021-noir-showtime-signatures-06-10/back.jpg",
+                                   "foilMask":  "cards/scottie-barnes-2021-noir-showtime-signatures-06-10/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "scottie-barnes-2021-noir-spotlight-signatures-71-99",
+                      "name":  "Scottie Barnes",
+                      "displaySeries":  "2021-22 Panini Noir Spotlight Signatures /99",
+                      "title":  "2021-22 Panini Noir Spotlight Signatures Horizontal #SSH-SBA Gold Ink RC (71/99)",
+                      "team":  "Toronto Raptors",
+                      "year":  "2021-22",
+                      "set":  "Panini Noir",
+                      "insert":  "Spotlight Signatures Horizontal",
+                      "cardNumber":  "SSH-SBA",
+                      "serial":  "71/99",
+                      "parallel":  "spotlight_signatures_horizontal_99",
+                      "rookie":  true,
+                      "autograph":  true,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  3.5,
+                                         "height":  2.5,
+                                         "thickness":  0.086,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#ebe9e4"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "noir_shadow_auto",
+                                     "foilIntensity":  0.96,
+                                     "inkGloss":  0.38,
+                                     "embossStrength":  0.24,
+                                     "paperGloss":  0.04
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/scottie-barnes-2021-noir-spotlight-signatures-71-99/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/scottie-barnes-2021-noir-spotlight-signatures-71-99/front.jpg",
+                                   "back":  "cards/scottie-barnes-2021-noir-spotlight-signatures-71-99/back.jpg",
+                                   "foilMask":  "cards/scottie-barnes-2021-noir-spotlight-signatures-71-99/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "scottie-barnes-2021-nt-rookie-jumbo-patch-25",
+                      "name":  "Scottie Barnes",
+                      "displaySeries":  "2021-22 Panini National Treasures Rookie Jumbo Materials 09/25",
+                      "title":  "2021-22 Panini National Treasures Rookie Jumbo Materials Prime Patch 09/25",
+                      "team":  "Toronto Raptors",
+                      "year":  "2021-22",
+                      "set":  "Panini National Treasures",
+                      "insert":  "Rookie Jumbo Materials",
+                      "cardNumber":  "RJM-SBN",
+                      "serial":  "09/25",
+                      "parallel":  "prime_patch",
+                      "rookie":  true,
+                      "patch":  true,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png",
+                                     "slabFront":  "slab_front.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  3.5,
+                                         "height":  2.5,
+                                         "thickness":  0.118,
+                                         "cornerRadius":  0.022,
+                                         "edgeColor":  "#e6e1d7"
+                                     },
+                      "slab":  {
+                                   "type":  "panini_onetouch",
+                                   "enabledByDefault":  true,
+                                   "toggleable":  false,
+                                   "width":  4.28,
+                                   "height":  2.94,
+                                   "thickness":  0.21,
+                                   "cornerRadius":  0.065,
+                                   "cardWidth":  3.5,
+                                   "cardHeight":  2.5,
+                                   "cardThickness":  0.118,
+                                   "cardCenterX":  -0.14,
+                                   "cardCenterY":  0.0,
+                                   "magnetX":  1.84,
+                                   "magnetY":  0.0,
+                                   "magnetRadius":  0.155
+                               },
+                      "shader":  {
+                                     "type":  "national_treasures_patch",
+                                     "goldIntensity":  0.92,
+                                     "patchDepth":  0.0045,
+                                     "spotGloss":  0.0
+                                 },
+                      "hasSlab":  true,
+                      "slabEnabled":  true,
+                      "thumbnail":  "cards/scottie-barnes-2021-nt-rookie-jumbo-patch-25/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/scottie-barnes-2021-nt-rookie-jumbo-patch-25/front.jpg",
+                                   "back":  "cards/scottie-barnes-2021-nt-rookie-jumbo-patch-25/back.jpg",
+                                   "foilMask":  "cards/scottie-barnes-2021-nt-rookie-jumbo-patch-25/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  "cards/scottie-barnes-2021-nt-rookie-jumbo-patch-25/slab-front.png",
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "scottie-barnes-2021-origins-rookie-auto",
+                      "name":  "Scottie Barnes",
+                      "displaySeries":  "2021-22 Panini Origins Rookie Auto",
+                      "title":  "2021-22 Panini Origins Rookie Autographs #RA-BAR",
+                      "team":  "Toronto Raptors",
+                      "year":  "2021-22",
+                      "set":  "Panini Origins",
+                      "insert":  "Rookie Autographs",
+                      "cardNumber":  "RA-BAR",
+                      "parallel":  "base_auto",
+                      "rookie":  true,
+                      "autograph":  true,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png",
+                                     "slabFront":  "slab_front.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.072,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#e6e4e0"
+                                     },
+                      "slab":  {
+                                   "type":  "panini_onetouch",
+                                   "enabledByDefault":  true,
+                                   "toggleable":  false,
+                                   "width":  2.94,
+                                   "height":  4.28,
+                                   "thickness":  0.21,
+                                   "cornerRadius":  0.065,
+                                   "cardWidth":  2.5,
+                                   "cardHeight":  3.5,
+                                   "cardThickness":  0.072,
+                                   "cardCenterX":  0.0,
+                                   "cardCenterY":  -0.14,
+                                   "magnetX":  0.0,
+                                   "magnetY":  1.84,
+                                   "magnetRadius":  0.155
+                               },
+                      "shader":  {
+                                     "type":  "matte_gold_foil",
+                                     "foilIntensity":  0.92,
+                                     "inkGloss":  0.28,
+                                     "paperGloss":  0.06
+                                 },
+                      "hasSlab":  true,
+                      "slabEnabled":  true,
+                      "thumbnail":  "cards/scottie-barnes-2021-origins-rookie-auto/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/scottie-barnes-2021-origins-rookie-auto/front.jpg",
+                                   "back":  "cards/scottie-barnes-2021-origins-rookie-auto/back.jpg",
+                                   "foilMask":  "cards/scottie-barnes-2021-origins-rookie-auto/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  "cards/scottie-barnes-2021-origins-rookie-auto/slab-front.png",
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "scottie-barnes-2026-topps-golden-mirror-98",
+                      "name":  "Scottie Barnes",
+                      "displaySeries":  "2026-27 Topps Golden Mirror SSP",
+                      "title":  "2026-27 Topps Golden Mirror Image Variation #98 SSP",
+                      "team":  "Toronto Raptors",
+                      "year":  "2026-27",
+                      "set":  "Topps Basketball",
+                      "insert":  "Golden Mirror Image Variation",
+                      "cardNumber":  "98",
+                      "parallel":  "golden_mirror_ssp",
+                      "rookie":  false,
+                      "autograph":  false,
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png",
+                                     "backFoilMask":  "back_foil_mask.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  3.5,
+                                         "height":  2.5,
+                                         "thickness":  0.036,
+                                         "cornerRadius":  0.0,
+                                         "edgeColor":  "#e7e1d1"
+                                     },
+                      "slab":  null,
+                      "shader":  {
+                                     "type":  "golden_mirror",
+                                     "frontGloss":  0.18,
+                                     "frontFoilIntensity":  0.96,
+                                     "backHoloIntensity":  0.94,
+                                     "backSpecularIntensity":  0.92,
+                                     "rainbowScale":  1.42
+                                 },
+                      "hasSlab":  false,
+                      "slabEnabled":  false,
+                      "thumbnail":  "cards/scottie-barnes-2026-topps-golden-mirror-98/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/scottie-barnes-2026-topps-golden-mirror-98/front.jpg",
+                                   "back":  "cards/scottie-barnes-2026-topps-golden-mirror-98/back.jpg",
+                                   "foilMask":  "cards/scottie-barnes-2026-topps-golden-mirror-98/foil-mask.png",
+                                   "backFoilMask":  "cards/scottie-barnes-2026-topps-golden-mirror-98/back-foil-mask.png",
+                                   "slabFront":  null,
+                                   "labelFront":  null,
+                                   "labelBack":  null
+                               }
+                  },
+                  {
+                      "id":  "scottie-barnes-prizm-silver",
+                      "name":  "Scottie Barnes",
+                      "displaySeries":  "2021-22 Panini Prizm Silver",
+                      "title":  "2021-22 Panini Prizm #320 Silver Prizm RC · PSA 9",
+                      "badge":  "正银折 RC · PSA 9",
+                      "team":  "Toronto Raptors",
+                      "year":  "2021-22",
+                      "set":  "Panini Prizm",
+                      "cardNumber":  "#320",
+                      "parallel":  "silver_prizm",
+                      "rookie":  true,
+                      "grade":  {
+                                    "company":  "PSA",
+                                    "score":  "MINT 9",
+                                    "cert":  "81858845"
+                                },
+                      "assets":  {
+                                     "front":  "front.png",
+                                     "back":  "back.png",
+                                     "foilMask":  "foil_mask.png",
+                                     "slabFront":  "slab_front.png",
+                                     "labelFront":  "label_front.png",
+                                     "labelBack":  "label_back.png"
+                                 },
+                      "dimensions":  {
+                                         "width":  2.5,
+                                         "height":  3.5,
+                                         "thickness":  0.036,
+                                         "cornerRadius":  0.0
+                                     },
+                      "slab":  {
+                                   "enabledByDefault":  true,
+                                   "toggleable":  false,
+                                   "width":  2.94,
+                                   "height":  4.95,
+                                   "thickness":  0.14,
+                                   "cornerRadius":  0.085,
+                                   "cardWidth":  2.30,
+                                   "cardHeight":  3.21,
+                                   "cardThickness":  0.022,
+                                   "cardCenterY":  -0.46,
+                                   "labelWidth":  2.52,
+                                   "labelHeight":  0.74,
+                                   "labelThickness":  0.010,
+                                   "labelCenterY":  1.90
+                               },
+                      "shader":  {
+                                     "type":  "silver_prizm",
+                                     "holoIntensity":  0.92,
+                                     "specularIntensity":  0.85,
+                                     "rainbowScale":  1.15,
+                                     "metalness":  0.35
+                                 },
+                      "hasSlab":  true,
+                      "slabEnabled":  true,
+                      "thumbnail":  "cards/scottie-barnes-prizm-silver/thumb.jpg",
+                      "urls":  {
+                                   "front":  "cards/scottie-barnes-prizm-silver/front.jpg",
+                                   "back":  "cards/scottie-barnes-prizm-silver/back.jpg",
+                                   "foilMask":  "cards/scottie-barnes-prizm-silver/foil-mask.png",
+                                   "backFoilMask":  null,
+                                   "slabFront":  "cards/scottie-barnes-prizm-silver/slab-front.png",
+                                   "labelFront":  "cards/scottie-barnes-prizm-silver/label-front.png",
+                                   "labelBack":  "cards/scottie-barnes-prizm-silver/label-back.png"
+                               }
+                  }
+              ]
+}
