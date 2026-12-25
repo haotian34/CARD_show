@@ -4,6 +4,8 @@ const rootEl = document.getElementById('viewer-root');
 const canvas = document.getElementById('card-canvas');
 const closeBtn = document.getElementById('close-btn');
 const switchBtn = document.getElementById('switch-btn');
+const topbarEl = rootEl?.querySelector('.viewer-topbar');
+const hudEl = document.getElementById('card-hud');
 const hudTitle = document.getElementById('hud-title');
 
 let renderer;
@@ -3224,29 +3226,64 @@ async function buildCard(card, loadSeq) {
   return true;
 }
 
-function computeFittedCameraZ() {
+function getSafeViewportMetrics() {
+  const vw = Math.max(1, rootEl?.clientWidth || window.innerWidth);
+  const vh = Math.max(1, rootEl?.clientHeight || window.innerHeight);
+  const topOccupied = topbarEl && topbarEl.offsetHeight > 0
+    ? Math.max(0, topbarEl.offsetTop + topbarEl.offsetHeight)
+    : 64;
+  const bottomOccupied = hudEl && hudEl.offsetHeight > 0
+    ? Math.max(0, vh - hudEl.offsetTop)
+    : 162;
+  const gapY = 14;
+  const padX = 16;
+  const safeTop = Math.min(vh * 0.36, topOccupied + gapY);
+  const safeBottom = Math.min(vh * 0.44, bottomOccupied + gapY);
+  const safeHeight = Math.max(120, vh - safeTop - safeBottom);
+  const safeWidth = Math.max(120, vw - padX * 2);
+  const safeCenterY = safeTop + safeHeight * 0.5;
+  return { vw, vh, safeTop, safeBottom, safeWidth, safeHeight, safeCenterY };
+}
+
+function computeFittedCameraZ(metrics = getSafeViewportMetrics()) {
   if (!activeCardFrame) return 10.2;
-  const aspect = Math.max(0.2, window.innerWidth / Math.max(1, window.innerHeight));
+  const { vw, vh, safeWidth, safeHeight } = metrics;
+  const aspect = Math.max(0.2, vw / vh);
   const verticalTan = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
   const horizontalTan = verticalTan * aspect;
-  const margin = 1.18;
-  const distanceByWidth = (activeCardFrame.width * 0.5 * margin) / horizontalTan;
-  const distanceByHeight = (activeCardFrame.height * 0.5 * margin) / verticalTan;
+  // Margin keeps slight 3D tilt/rotation comfortably clear of the topbar and bottom HUD
+  const margin = 1.12;
+  const usableWidthRatio = Math.max(0.25, safeWidth / vw);
+  const usableHeightRatio = Math.max(0.25, safeHeight / vh);
+  const distanceByWidth = (activeCardFrame.width * 0.5 * margin) / (horizontalTan * usableWidthRatio);
+  const distanceByHeight = (activeCardFrame.height * 0.5 * margin) / (verticalTan * usableHeightRatio);
   return Math.max(distanceByWidth, distanceByHeight);
 }
 
 function applyCameraFit() {
   if (!camera || !activeCardFrame) return;
-  camera.position.z = computeFittedCameraZ();
+  const metrics = getSafeViewportMetrics();
+  camera.aspect = Math.max(0.2, metrics.vw / metrics.vh);
+  camera.position.z = computeFittedCameraZ(metrics);
+  // Shift the optical center to the safe area's vertical midpoint without keystone tilt
+  const offsetY = metrics.vh * 0.5 - metrics.safeCenterY;
+  if (Math.abs(offsetY) > 0.5) {
+    camera.setViewOffset(metrics.vw, metrics.vh, 0, offsetY, metrics.vw, metrics.vh);
+  } else {
+    camera.clearViewOffset();
+  }
 }
 
 function syncRendererSize() {
   if (!renderer || !camera) return;
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-  applyCameraFit();
+  const w = Math.max(1, rootEl?.clientWidth || window.innerWidth);
+  const h = Math.max(1, rootEl?.clientHeight || window.innerHeight);
+  camera.aspect = Math.max(0.2, w / h);
+  if (activeCardFrame) {
+    applyCameraFit();
+  } else {
+    camera.clearViewOffset();
+  }
   const maxPixelRatio = 2;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
   renderer.setSize(w, h, false);
@@ -3402,6 +3439,13 @@ function bindEvents() {
   window.addEventListener('resize', syncSize);
   window.visualViewport?.addEventListener('resize', syncSize);
   window.addEventListener('orientationchange', () => window.setTimeout(syncSize, 120));
+  if (typeof ResizeObserver === 'function') {
+    const chromeObserver = new ResizeObserver(() => {
+      if (isVisible && activeCardFrame) applyCameraFit();
+    });
+    if (topbarEl) chromeObserver.observe(topbarEl);
+    if (hudEl) chromeObserver.observe(hudEl);
+  }
 
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;

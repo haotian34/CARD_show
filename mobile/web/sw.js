@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'card-show-mobile-v4';
+const CACHE_VERSION = 'card-show-mobile-v5';
 const APP_SHELL = [
   './',
   './index.html',
