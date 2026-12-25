@@ -1,4 +1,4 @@
-﻿param(
+param(
   [string]$OutputDirectory = "dist"
 )
 
@@ -267,7 +267,7 @@ foreach ($directory in $cardDirectories) {
 
   $thumbSource = if ($slabEnabled -and $slabFile) { Join-Path $cardOutputDir $slabFile } else { Join-Path $cardOutputDir $frontFile }
   $thumbPath = Join-Path $cardOutputDir "thumb.jpg"
-  Save-ResizedImage -SourcePath $thumbSource -DestinationPath $thumbPath -MaxDimension 440 -Format jpeg -Quality 82 -Background "#0b0f17"
+  Save-ResizedImage -SourcePath $thumbSource -DestinationPath $thumbPath -MaxDimension 640 -Format jpeg -Quality 86 -Background "#0b0f17"
 
   $urls = [ordered]@{
     front = "cards/$($card.id)/$frontFile"
@@ -294,7 +294,7 @@ foreach ($directory in $cardDirectories) {
     [void]$signatureParts.Add(("{0}/{1}:{2}:{3}" -f $directory.Name, $sourceFile.Name, $sourceFile.Length, $sourceFile.LastWriteTimeUtc.Ticks))
   }
 }
-$signatureText = ($sortedCards | ConvertTo-Json -Depth 40 -Compress) + "|" + ($signatureParts -join "|")
+$signatureText = "thumb-640-q86|" + ($sortedCards | ConvertTo-Json -Depth 40 -Compress) + "|" + ($signatureParts -join "|")
 $sha256 = [System.Security.Cryptography.SHA256]::Create()
 try {
   $manifestVersion = -join ($sha256.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($signatureText))[0..4] | ForEach-Object { $_.ToString("x2") })

@@ -1,12 +1,10 @@
-const CACHE_VERSION = 'card-show-mobile-v3';
+const CACHE_VERSION = 'card-show-mobile-v4';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
   './app.js',
-  './viewer3d.js',
   './manifest.webmanifest',
-  './vendor/three.module.js',
   './assets/icon.svg',
   './assets/icon-192.png',
   './assets/icon-512.png',

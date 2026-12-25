@@ -22,11 +22,17 @@ let rotX = 0;
 let velY = 0;
 let velX = 0;
 let lastMoveTime = 0;
+let targetRotY = null;
+let targetRotX = null;
 
 // Entrance shimmer animation state
 let entranceProgress = 1;
 
-// Pointer drag state
+// Active card load & texture disposal tracking
+let activeLoadSeq = 0;
+let activeLoadedTextures = [];
+
+// Pointer drag / double-tap state
 let isPointerDown = false;
 let startedOnCard = false;
 let hasDragged = false;
@@ -34,6 +40,9 @@ let lastPointerX = 0;
 let lastPointerY = 0;
 let downPointerX = 0;
 let downPointerY = 0;
+let lastTapTime = 0;
+let lastTapX = 0;
+let lastTapY = 0;
 
 const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
@@ -3070,33 +3079,70 @@ function createPsaSlabAssembly(card, textures) {
 
 function disposeObjectTree(obj) {
   if (!obj) return;
+  const disposedTextures = new Set();
+  const disposeMaterial = (mat) => {
+    if (!mat) return;
+    if (mat.map && mat.map.isTexture && !disposedTextures.has(mat.map)) {
+      disposedTextures.add(mat.map);
+      mat.map.dispose();
+    }
+    if (mat.uniforms) {
+      for (const uniform of Object.values(mat.uniforms)) {
+        const val = uniform?.value;
+        if (val && val.isTexture && !disposedTextures.has(val)) {
+          disposedTextures.add(val);
+          val.dispose();
+        }
+      }
+    }
+    mat.dispose();
+  };
+
   obj.traverse((child) => {
     if (child.geometry) child.geometry.dispose();
     if (child.material) {
       if (Array.isArray(child.material)) {
-        child.material.forEach((m) => m.dispose());
+        child.material.forEach(disposeMaterial);
       } else {
-        child.material.dispose();
+        disposeMaterial(child.material);
       }
     }
   });
 }
 
-async function buildCard(card) {
+function disposeTextureList(textures) {
+  const seen = new Set();
+  for (const tex of textures) {
+    if (tex && tex.isTexture && !seen.has(tex)) {
+      seen.add(tex);
+      tex.dispose();
+    }
+  }
+}
+
+function clearCurrentCard() {
   if (cardGroup) {
     scene.remove(cardGroup);
     disposeObjectTree(cardGroup);
     cardGroup = null;
   }
+  disposeTextureList(activeLoadedTextures);
+  activeLoadedTextures = [];
   hitMeshes = [];
   animatedShaders = [];
+  activeViewerCard = null;
+  if (renderer && scene && camera) {
+    renderer.clear();
+  }
+}
 
+async function buildCard(card, loadSeq) {
   const loader = new THREE.TextureLoader();
   loader.setCrossOrigin('anonymous');
 
   const useSlab = Boolean(card.slabEnabled && card.slab);
 
-  const [frontTex, backTex, foilMaskTex, backFoilMaskTex, labelFrontTex, labelBackTex] = await Promise.all([
+  const loadedTextures = await Promise.all([
     loadTexture(loader, card.urls.front),
     loadTexture(loader, card.urls.back),
     card.urls.foilMask
@@ -3108,6 +3154,23 @@ async function buildCard(card) {
     useSlab && card.urls.labelFront ? loadTexture(loader, card.urls.labelFront).catch(() => null) : Promise.resolve(null),
     useSlab && card.urls.labelBack ? loadTexture(loader, card.urls.labelBack).catch(() => null) : Promise.resolve(null),
   ]);
+
+  if (loadSeq !== activeLoadSeq) {
+    disposeTextureList(loadedTextures);
+    return false;
+  }
+
+  const [frontTex, backTex, foilMaskTex, backFoilMaskTex, labelFrontTex, labelBackTex] = loadedTextures;
+
+  if (cardGroup) {
+    scene.remove(cardGroup);
+    disposeObjectTree(cardGroup);
+    cardGroup = null;
+  }
+  disposeTextureList(activeLoadedTextures);
+  activeLoadedTextures = loadedTextures;
+  hitMeshes = [];
+  animatedShaders = [];
 
   if (useSlab) {
     const isOneTouch = card.slab?.type === 'panini_onetouch';
@@ -3158,6 +3221,7 @@ async function buildCard(card) {
 
   scene.add(cardGroup);
   renderer.render(scene, camera);
+  return true;
 }
 
 function computeFittedCameraZ() {
@@ -3183,7 +3247,7 @@ function syncRendererSize() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   applyCameraFit();
-  const maxPixelRatio = window.matchMedia('(pointer: coarse)').matches ? 1.5 : 2;
+  const maxPixelRatio = 2;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
   renderer.setSize(w, h, false);
 }
@@ -3252,14 +3316,36 @@ function startRenderLoop() {
 
     if (cardGroup) {
       if (entranceProgress < 1) {
-        entranceProgress = Math.min(1, entranceProgress + dt * 2.4);
+        entranceProgress = Math.min(1, entranceProgress + dt * 2.8);
         const eased = 1 - Math.pow(1 - entranceProgress, 3);
-        const scale = 0.86 + 0.14 * eased;
+        const scale = 0.90 + 0.10 * eased;
         cardGroup.scale.setScalar(scale);
-        if (!isPointerDown) {
-          rotY = (1 - eased) * -0.48;
-          rotX = (1 - eased) * 0.12;
+        if (!isPointerDown && targetRotY === null) {
+          rotY = (1 - eased) * -0.34;
+          rotX = (1 - eased) * 0.08;
         }
+      } else if (!isPointerDown && (targetRotY !== null || targetRotX !== null)) {
+        const blend = 1 - Math.exp(-10.5 * dt);
+        if (targetRotY !== null) {
+          const diffY = targetRotY - rotY;
+          if (Math.abs(diffY) < 0.002) {
+            rotY = targetRotY;
+            targetRotY = null;
+          } else {
+            rotY += diffY * blend;
+          }
+        }
+        if (targetRotX !== null) {
+          const diffX = targetRotX - rotX;
+          if (Math.abs(diffX) < 0.002) {
+            rotX = targetRotX;
+            targetRotX = null;
+          } else {
+            rotX += diffX * blend;
+          }
+        }
+        velY = 0;
+        velX = 0;
       } else if (!isPointerDown) {
         rotY += velY * dt;
         rotX += velX * dt;
@@ -3296,10 +3382,12 @@ function setViewerVisible(visible) {
 
   if (isVisible) {
     syncRendererSize();
-    rotY = -0.48;
-    rotX = 0.12;
+    rotY = -0.34;
+    rotX = 0.08;
     velY = 0;
     velX = 0;
+    targetRotY = null;
+    targetRotX = null;
     entranceProgress = 0;
     startRenderLoop();
   }
@@ -3329,6 +3417,8 @@ function bindEvents() {
     if (startedOnCard) {
       entranceProgress = 1;
       if (cardGroup) cardGroup.scale.setScalar(1);
+      targetRotY = null;
+      targetRotX = null;
       velY = 0;
       velX = 0;
       canvas.classList.add('dragging');
@@ -3343,7 +3433,8 @@ function bindEvents() {
     }
 
     const totalDist = Math.hypot(e.clientX - downPointerX, e.clientY - downPointerY);
-    if (totalDist > 4) hasDragged = true;
+    const dragThreshold = e.pointerType === 'touch' ? 6 : 4;
+    if (totalDist > dragThreshold) hasDragged = true;
 
     if (startedOnCard) {
       const now = performance.now();
@@ -3385,13 +3476,25 @@ function bindEvents() {
       canvas.releasePointerCapture(e.pointerId);
     }
 
-    if (!wasOnCard && !didDrag) closeCardViewer();
+    if (!wasOnCard && !didDrag) {
+      closeCardViewer();
+    } else if (wasOnCard && !didDrag && e) {
+      const now = performance.now();
+      if (now - lastTapTime < 280 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 28) {
+        flipViewerCard();
+        lastTapTime = 0;
+      } else {
+        lastTapTime = now;
+        lastTapX = e.clientX;
+        lastTapY = e.clientY;
+      }
+    }
   };
 
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
-  closeBtn.addEventListener('click', closeCardViewer);
-  switchBtn.addEventListener('click', (event) => {
+  closeBtn?.addEventListener('click', closeCardViewer);
+  switchBtn?.addEventListener('click', (event) => {
     event.stopPropagation();
     requestedSwitchHandler();
   });
@@ -3409,27 +3512,68 @@ export async function initViewer({ onClose, onSwitch } = {}) {
 }
 
 export async function setViewerCard(card) {
-  if (!card) return;
-  if (card === activeViewerCard && cardGroup) return;
-  hudTitle.textContent = card.title || card.name || '3D 球星卡';
-  rotY = -0.45;
-  rotX = 0.1;
+  if (!card) return false;
+  if (card === activeViewerCard && cardGroup) return true;
+  const loadSeq = ++activeLoadSeq;
+  if (hudTitle) hudTitle.textContent = card.title || card.name || '3D 球星卡';
+  targetRotY = null;
+  targetRotX = null;
   velY = 0;
   velX = 0;
-  entranceProgress = isVisible ? 0 : 1;
-  await buildCard(card);
-  activeViewerCard = card;
+  // Clear old card right away so users never confuse a previous card with the loading one
+  clearCurrentCard();
+  try {
+    const applied = await buildCard(card, loadSeq);
+    if (!applied || loadSeq !== activeLoadSeq) return false;
+    activeViewerCard = card;
+    rotY = -0.34;
+    rotX = 0.08;
+    entranceProgress = isVisible ? 0 : 1;
+    if (cardGroup) cardGroup.scale.setScalar(isVisible ? 0.9 : 1);
+    return true;
+  } catch (error) {
+    if (loadSeq === activeLoadSeq) clearCurrentCard();
+    throw error;
+  }
 }
 
 export async function openCardViewer(card) {
   setViewerVisible(true);
-  if (card) await setViewerCard(card);
+  if (card) return setViewerCard(card);
+  return true;
 }
 
 export function closeCardViewer() {
   if (!isVisible) return;
+  activeLoadSeq += 1;
   setViewerVisible(false);
   requestedCloseHandler();
+}
+
+export function flipViewerCard() {
+  if (!cardGroup) return;
+  entranceProgress = 1;
+  cardGroup.scale.setScalar(1);
+  velY = 0;
+  velX = 0;
+  const norm = Math.cos(rotY);
+  const baseTurns = Math.round(rotY / (Math.PI * 2)) * Math.PI * 2;
+  if (norm >= 0) {
+    targetRotY = baseTurns + Math.PI;
+  } else {
+    targetRotY = baseTurns;
+  }
+  targetRotX = 0;
+}
+
+export function resetViewerAngle() {
+  if (!cardGroup) return;
+  entranceProgress = 1;
+  cardGroup.scale.setScalar(1);
+  velY = 0;
+  velX = 0;
+  targetRotY = Math.round(rotY / (Math.PI * 2)) * Math.PI * 2;
+  targetRotX = 0;
 }
 
 export function isCardViewerOpen() {
