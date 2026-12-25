@@ -132,6 +132,7 @@ function loadCardConfig(cardId) {
       front: assetUrl(raw.assets?.front),
       back: assetUrl(raw.assets?.back),
       foilMask: assetUrl(raw.assets?.foilMask),
+      backFoilMask: assetUrl(raw.assets?.backFoilMask),
       slabFront: assetUrl(raw.assets?.slabFront),
       labelFront: assetUrl(raw.assets?.labelFront),
       labelBack: assetUrl(raw.assets?.labelBack),

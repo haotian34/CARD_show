@@ -145,6 +145,14 @@ body {
   opacity: 0.55;
 }
 
+/* Paper-stock front (e.g. Golden Mirror): no sliding mirror/gloss reflection on hover */
+#card-pet.paper-front .prizm-sheen,
+#card-pet.paper-front:hover .prizm-sheen,
+#card-pet.paper-front .chrome-rim {
+  opacity: 0;
+  background: none;
+}
+
 .chrome-rim {
   position: absolute;
   inset: 0;

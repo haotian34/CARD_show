@@ -246,6 +246,8 @@ foreach ($directory in $cardDirectories) {
     -RelativeSource $card.assets.back -OutputBaseName "back" -MaxDimension 1200 -Format jpeg -Quality 88
   $foilFile = Convert-CardAsset -CardSourceDir $directory.FullName -CardOutputDir $cardOutputDir `
     -RelativeSource $card.assets.foilMask -OutputBaseName "foil-mask" -MaxDimension 1024 -Format png
+  $backFoilFile = Convert-CardAsset -CardSourceDir $directory.FullName -CardOutputDir $cardOutputDir `
+    -RelativeSource $card.assets.backFoilMask -OutputBaseName "back-foil-mask" -MaxDimension 1024 -Format png
   $slabFile = Convert-CardAsset -CardSourceDir $directory.FullName -CardOutputDir $cardOutputDir `
     -RelativeSource $card.assets.slabFront -OutputBaseName "slab-front" -MaxDimension 1200 -Format png
   $labelFrontFile = Convert-CardAsset -CardSourceDir $directory.FullName -CardOutputDir $cardOutputDir `
@@ -271,6 +273,7 @@ foreach ($directory in $cardDirectories) {
     front = "cards/$($card.id)/$frontFile"
     back = "cards/$($card.id)/$backFile"
     foilMask = if ($foilFile) { "cards/$($card.id)/$foilFile" } else { $null }
+    backFoilMask = if ($backFoilFile) { "cards/$($card.id)/$backFoilFile" } else { $null }
     slabFront = if ($slabFile) { "cards/$($card.id)/$slabFile" } else { $null }
     labelFront = if ($labelFrontFile) { "cards/$($card.id)/$labelFrontFile" } else { $null }
     labelBack = if ($labelBackFile) { "cards/$($card.id)/$labelBackFile" } else { $null }

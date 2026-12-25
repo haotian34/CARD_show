@@ -1475,7 +1475,252 @@ function createKaboomStarburstFrontMaterial(frontTex, foilMaskTex, shaderCfg = {
   return mat;
 }
 
+// Authentic Topps Golden Mirror Image Variation SSP Front Shader:
+// Crisp flagship glossy paperboard front + hot-stamped 24K gold foil strictly on the Topps logo (R channel)
+function createGoldenMirrorFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const gloss = shaderCfg.frontGloss ?? 0.18;
+  const foilIntensity = shaderCfg.frontFoilIntensity ?? 0.96;
+
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uGloss: { value: gloss },
+      uFoilIntensity: { value: foilIntensity },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uGloss;
+      uniform float uFoilIntensity;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.75).rgb;
+        float goldMask = smoothstep(0.10, 0.72, texture2D(uFoilMask, vUv).r);
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.58, 0.85));
+        vec3 L2 = normalize(vec3(0.66, -0.22, 0.72));
+        vec3 L3 = normalize(vec3(0.12, 0.86, 0.50));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float tilt = smoothstep(0.03, 0.34, 1.0 - ndotv);
+        float fresnel = pow(1.0 - ndotv, 3.2);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        // True-to-photo crisp Topps flagship glossy paperboard lighting
+        float diffuse = 0.75 + 0.20 * ndotl1 + 0.06 * ndotl2;
+        vec3 color = baseColor * diffuse;
+
+        // Clean glossy flagship card sheen on tilt (zero rainbow on front!)
+        float glossSpec = (pow(max(dot(N, H1), 0.0), 56.0) * 0.85 + pow(max(dot(N, H3), 0.0), 72.0) * 0.40) * uGloss * (0.20 + 0.80 * tilt);
+        color += vec3(0.98, 0.99, 1.0) * (glossSpec + fresnel * 0.045 * (1.0 - goldMask));
+
+        // Hot-stamped 24K metallic gold foil glint strictly on the Topps logo
+        vec3 R = reflect(-V, N);
+        float diagSweep = pow(clamp(sin((vUv.x * 2.4 + vUv.y * 1.1 + R.x * 1.65 - R.y * 0.75) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 3.6);
+        float foilSpec =
+          pow(max(dot(N, H1), 0.0), 22.0) * 0.95 +
+          pow(max(dot(N, H2), 0.0), 18.0) * 0.65 +
+          pow(max(dot(N, H3), 0.0), 30.0) * 0.45 +
+          diagSweep * 0.62;
+        vec3 goldTint = mix(vec3(0.98, 0.80, 0.30), vec3(1.0, 0.95, 0.74), clamp(diagSweep * 0.7 + 0.25, 0.0, 1.0));
+        color += goldTint * foilSpec * goldMask * uFoilIntensity * (0.16 + 0.84 * tilt) * 0.78;
+        color += vec3(1.0, 0.86, 0.42) * fresnel * goldMask * 0.34;
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+}
+
+// Authentic Topps Golden Mirror Image Variation SSP Back Shader ("金背"):
+// - Straight-on: pure, luxurious 24K metallic gold across the entire back (zero green/cyan/red resting artifacts!)
+// - Tilted in 3D:
+//   * R channel (outer bare mirror border): vivid liquid Golden Mirror prismatic refraction (24K gold -> emerald-cyan -> chartreuse -> fiery amber-orange)
+//   * G channel (inner satin-gold stat panel, zero on text & NBA logo): sleek vertical brushed satin-gold metallic sheen
+//   * B channel (antique nameplate & stitched Raptors ribbon): warm textured metallic gold glint
+function createGoldenMirrorBackMaterial(backTex, backFoilMaskTex, shaderCfg = {}) {
+  const holoIntensity = shaderCfg.backHoloIntensity ?? 0.94;
+  const specularIntensity = shaderCfg.backSpecularIntensity ?? 0.92;
+  const rainbowScale = shaderCfg.rainbowScale ?? 1.28;
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uBackMap: { value: backTex },
+      uBackFoilMask: { value: backFoilMaskTex },
+      uHoloIntensity: { value: holoIntensity },
+      uSpecularIntensity: { value: specularIntensity },
+      uRainbowScale: { value: rainbowScale },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uBackMap;
+      uniform sampler2D uBackFoilMask;
+      uniform float uHoloIntensity;
+      uniform float uSpecularIntensity;
+      uniform float uRainbowScale;
+      uniform float uTime;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      // Authentic Topps Golden Mirror rainbow diffraction palette anchored in 24K gold
+      // (luminous gold -> emerald-cyan -> bright chartreuse-gold -> fiery amber-orange -> gold)
+      vec3 goldenMirrorSpectrum(float t) {
+        float s = fract(t);
+        vec3 cGold1   = vec3(1.00, 0.84, 0.24);
+        vec3 cEmerald = vec3(0.14, 0.93, 0.56);
+        vec3 cCyan    = vec3(0.12, 0.88, 0.80);
+        vec3 cLimeGld = vec3(0.92, 0.94, 0.22);
+        vec3 cAmber   = vec3(1.00, 0.46, 0.16);
+        vec3 cRoseGld = vec3(0.98, 0.60, 0.34);
+        if (s < 0.18) return mix(cGold1, cEmerald, s / 0.18);
+        if (s < 0.34) return mix(cEmerald, cCyan, (s - 0.18) / 0.16);
+        if (s < 0.54) return mix(cCyan, cLimeGld, (s - 0.34) / 0.20);
+        if (s < 0.72) return mix(cLimeGld, cGold1, (s - 0.54) / 0.18);
+        if (s < 0.88) return mix(cGold1, cAmber, (s - 0.72) / 0.16);
+        return mix(cAmber, cGold1, (s - 0.88) / 0.12);
+      }
+
+      void main() {
+        vec3 baseColor = texture2D(uBackMap, vUv, -0.75).rgb;
+        vec3 maskSample = texture2D(uBackFoilMask, vUv).rgb;
+        float mirrorMask = maskSample.r;     // Outer bare Golden Mirror foil border (0 on '98' ink!)
+        float satinMask  = maskSample.g;     // Inner satin-gold stat panel (0 on text & NBA/Topps/NBPA logos!)
+        float accentMask = maskSample.b;     // Nameplate & stitched Raptors gold ribbons
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.58, 0.86));
+        vec3 L2 = normalize(vec3(0.66, -0.24, 0.72));
+        vec3 L3 = normalize(vec3(0.12, 0.84, 0.54));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        // Crisp studio illumination preserving authentic 24K gold head-on
+        float diffuse = 0.77 + 0.18 * ndotl1 + 0.06 * ndotl2;
+        vec3 litColor = baseColor * diffuse;
+
+        vec3 R = reflect(-V, N);
+        float tiltAngle = 1.0 - ndotv;
+        // Strictly ZERO rainbow head-on (pure gold resting appearance!), blooming smoothly on tilt!
+        float rainbowGate = smoothstep(0.030, 0.21, tiltAngle);
+        float sheenGate   = smoothstep(0.015, 0.22, tiltAngle);
+        float fresnel = pow(1.0 - ndotv, 2.5);
+
+        float tiltDrive = R.x * 1.32 - R.y * 0.90 + tiltAngle * 1.25;
+        float diagCoord = vUv.x * 0.78 + vUv.y * 0.92;
+        float phaseMain = diagCoord * uRainbowScale + tiltDrive * 1.38 + 0.12;
+        float phaseCross = (vUv.x * 0.45 - vUv.y * 0.76) * uRainbowScale + tiltDrive * 1.62 + 0.48;
+        vec3 prism = mix(goldenMirrorSpectrum(phaseMain), goldenMirrorSpectrum(phaseCross), 0.22);
+
+        // Sweeping liquid metallic mirror bands
+        float band1 = exp(-pow((fract(diagCoord * 0.62 + tiltDrive * 0.58 + 0.22) - 0.5) * 3.1, 2.0));
+        float band2 = exp(-pow((fract(diagCoord * 0.62 + tiltDrive * 0.58 + 0.74) - 0.5) * 4.4, 2.0)) * 0.68;
+        float specL1 = pow(max(dot(N, H1), 0.0), 7.0);
+        float specL2 = pow(max(dot(N, H2), 0.0), 8.0);
+        float sweepEnergy = clamp(0.28 + 0.65 * band1 + 0.42 * band2 + 0.34 * specL1 + 0.22 * specL2 + 0.36 * fresnel, 0.0, 1.35);
+
+        vec3 color = litColor;
+
+        // 1) Outer Bare Golden Mirror Foil Border:
+        //    Pure 24K metallic gold straight-on -> dazzling emerald/cyan/gold/amber mirror refraction on tilt!
+        float mirrorStrength = mirrorMask * uHoloIntensity * sweepEnergy * rainbowGate;
+        vec3 mirrorRefract = mix(
+          litColor * (0.50 + 0.92 * prism),
+          litColor * 0.42 + prism * 0.66,
+          0.54
+        );
+        color = mix(color, mirrorRefract, clamp(mirrorStrength * 0.86, 0.0, 0.88));
+
+        // Crisp liquid mirror-gold specular flashes on outer border
+        float mirrorSpec = pow(max(dot(N, H1), 0.0), 22.0) * 0.72
+                         + pow(max(dot(N, H2), 0.0), 18.0) * 0.44
+                         + pow(max(dot(N, H3), 0.0), 30.0) * 0.34;
+        vec3 mirrorSpecTint = mix(vec3(1.0, 0.94, 0.72), prism, 0.48 * rainbowGate);
+        color += mirrorSpecTint * mirrorSpec * mirrorMask * uSpecularIntensity * (0.18 + 0.82 * sheenGate) * 0.64;
+
+        // 2) Inner Satin-Gold Stat Panel:
+        //    Silky vertical brushed-gold metallic sheen moving across the gold field (0% glare over text & NBA logo!)
+        float satinSweep = exp(-pow((fract(vUv.x * 0.78 + R.x * 0.95 - R.y * 0.25 + 0.28) - 0.5) * 3.6, 2.0));
+        float satinSpec = pow(max(dot(N, H1), 0.0), 18.0) * 0.55 + pow(max(dot(N, H2), 0.0), 16.0) * 0.36 + satinSweep * 0.48;
+        vec3 satinGoldTint = mix(vec3(1.0, 0.88, 0.46), vec3(1.0, 0.96, 0.76), clamp(satinSweep * 0.7 + 0.25, 0.0, 1.0));
+        // Subtle warm gold shimmer + tiny prismatic whisper only at steep angles
+        vec3 satinTint = mix(satinGoldTint, prism, 0.14 * rainbowGate);
+        color += satinTint * satinSpec * satinMask * uSpecularIntensity * (0.06 + 0.94 * sheenGate) * 0.26;
+
+        // 3) Antique-Gold Nameplate & Brushed Stitched Raptors Ribbon:
+        float accentSweep = exp(-pow((fract(vUv.x * 0.92 + vUv.y * 0.45 + R.x * 1.15 + 0.18) - 0.5) * 4.2, 2.0));
+        float accentSpec = pow(max(dot(N, H1), 0.0), 22.0) * 0.70 + pow(max(dot(N, H2), 0.0), 18.0) * 0.45 + accentSweep * 0.52;
+        vec3 accentGold = mix(vec3(0.99, 0.84, 0.40), vec3(1.0, 0.95, 0.76), clamp(accentSweep * 0.65 + 0.25, 0.0, 1.0));
+        color += mix(accentGold, prism, 0.20 * rainbowGate) * accentSpec * accentMask * uSpecularIntensity * (0.10 + 0.90 * sheenGate) * 0.36;
+
+        // 4) Clean glossy foil-board clearcoat reflection
+        float clearcoat = pow(max(dot(N, H1), 0.0), 84.0) * 0.20 + pow(max(dot(N, H3), 0.0), 96.0) * 0.10;
+        color += vec3(1.0, 0.98, 0.92) * clearcoat * uSpecularIntensity * (0.25 + 0.75 * sheenGate);
+
+        // 5) Luminous 24K gold / prismatic grazing rim glow
+        vec3 rimTint = mix(vec3(1.0, 0.86, 0.40), prism, 0.48 * mirrorMask * rainbowGate);
+        color += rimTint * fresnel * (0.04 + 0.32 * mirrorMask + 0.10 * satinMask + 0.16 * accentMask);
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+  animatedShaders.push(mat);
+  return mat;
+}
+
 function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
+  if (shaderCfg.type === 'golden_mirror') {
+    return createGoldenMirrorFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  }
   if (shaderCfg.type === 'kaboom_starburst') {
     return createKaboomStarburstFrontMaterial(frontTex, foilMaskTex, shaderCfg);
   }
@@ -1509,7 +1754,10 @@ function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
   return createSilverPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg);
 }
 
-function createCardBackMaterial(backTex, shaderCfg = {}) {
+function createCardBackMaterial(backTex, shaderCfg = {}, backFoilMaskTex = null) {
+  if (shaderCfg?.type === 'golden_mirror') {
+    return createGoldenMirrorBackMaterial(backTex, backFoilMaskTex || createFallbackMaskTexture(), shaderCfg);
+  }
   const isSteelBack = shaderCfg?.type === 'stainless_steel';
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -2241,7 +2489,8 @@ function createPaniniOneTouchAssembly(card, textures) {
     textures.back,
     textures.foilMask,
     card.shader,
-    card.dimensions?.edgeColor
+    card.dimensions?.edgeColor,
+    textures.backFoilMask
   );
   innerCard.group.position.set(cardCx, cardCy, 0);
   innerCard.meshes.forEach((m) => {
@@ -2469,7 +2718,7 @@ function createFallbackMaskTexture() {
   return tex;
 }
 
-function createCardCore(width, height, thickness, cornerRadius, frontTex, backTex, foilMaskTex, shaderCfg, edgeHex) {
+function createCardCore(width, height, thickness, cornerRadius, frontTex, backTex, foilMaskTex, shaderCfg, edgeHex, backFoilMaskTex = null) {
   const group = new THREE.Group();
   const shape = createRoundedRectShape(width, height, cornerRadius);
 
@@ -2503,7 +2752,7 @@ function createCardCore(width, height, thickness, cornerRadius, frontTex, backTe
 
   const backGeom = new THREE.ShapeGeometry(shape, cornerRadius > 0.001 ? 12 : 1);
   normalizeShapeUVs(backGeom, width, height);
-  const backMat = createCardBackMaterial(backTex, shaderCfg);
+  const backMat = createCardBackMaterial(backTex, shaderCfg, backFoilMaskTex);
   const backMesh = new THREE.Mesh(backGeom, backMat);
   backMesh.rotation.y = Math.PI;
   backMesh.position.z = -(thickness / 2 + 0.0005);
@@ -2526,7 +2775,8 @@ function createPsaSlabAssembly(card, textures) {
     textures.back,
     textures.foilMask,
     card.shader,
-    card.dimensions?.edgeColor
+    card.dimensions?.edgeColor,
+    textures.backFoilMask
   );
   innerCard.group.position.set(0, s.cardCenterY, 0);
   innerCard.meshes.forEach((m) => {
@@ -2668,12 +2918,15 @@ async function buildCard(card) {
 
   const useSlab = Boolean(card.slabEnabled && card.slab);
 
-  const [frontTex, backTex, foilMaskTex, labelFrontTex, labelBackTex] = await Promise.all([
+  const [frontTex, backTex, foilMaskTex, backFoilMaskTex, labelFrontTex, labelBackTex] = await Promise.all([
     loadTexture(loader, card.urls.front),
     loadTexture(loader, card.urls.back),
     card.urls.foilMask
       ? loadTexture(loader, card.urls.foilMask).catch(() => createFallbackMaskTexture())
       : Promise.resolve(createFallbackMaskTexture()),
+    card.urls.backFoilMask
+      ? loadTexture(loader, card.urls.backFoilMask).catch(() => null)
+      : Promise.resolve(null),
     useSlab && card.urls.labelFront ? loadTexture(loader, card.urls.labelFront).catch(() => null) : Promise.resolve(null),
     useSlab && card.urls.labelBack ? loadTexture(loader, card.urls.labelBack).catch(() => null) : Promise.resolve(null),
   ]);
@@ -2685,11 +2938,13 @@ async function buildCard(card) {
           front: frontTex,
           back: backTex,
           foilMask: foilMaskTex,
+          backFoilMask: backFoilMaskTex,
         })
       : createPsaSlabAssembly(card, {
           front: frontTex,
           back: backTex,
           foilMask: foilMaskTex,
+          backFoilMask: backFoilMaskTex,
           labelFront: labelFrontTex,
           labelBack: labelBackTex,
         });
@@ -2709,7 +2964,8 @@ async function buildCard(card) {
       backTex,
       foilMaskTex,
       card.shader,
-      dims.edgeColor
+      dims.edgeColor,
+      backFoilMaskTex
     );
     cardGroup = built.group;
     hitMeshes = built.meshes;

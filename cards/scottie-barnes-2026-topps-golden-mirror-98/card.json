@@ -1,0 +1,36 @@
+{
+  "id": "scottie-barnes-2026-topps-golden-mirror-98",
+  "name": "Scottie Barnes",
+  "displaySeries": "2026-27 Topps Golden Mirror SSP",
+  "title": "2026-27 Topps Golden Mirror Image Variation #98 SSP",
+  "team": "Toronto Raptors",
+  "year": "2026-27",
+  "set": "Topps Basketball",
+  "insert": "Golden Mirror Image Variation",
+  "cardNumber": "98",
+  "parallel": "golden_mirror_ssp",
+  "rookie": false,
+  "autograph": false,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png",
+    "backFoilMask": "back_foil_mask.png"
+  },
+  "dimensions": {
+    "width": 3.5,
+    "height": 2.5,
+    "thickness": 0.036,
+    "cornerRadius": 0.0,
+    "edgeColor": "#e7e1d1"
+  },
+  "slab": null,
+  "shader": {
+    "type": "golden_mirror",
+    "frontGloss": 0.18,
+    "frontFoilIntensity": 0.96,
+    "backHoloIntensity": 0.94,
+    "backSpecularIntensity": 0.92,
+    "rainbowScale": 1.42
+  }
+}
