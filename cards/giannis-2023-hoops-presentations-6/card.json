@@ -1,0 +1,35 @@
+{
+  "id": "giannis-2023-hoops-presentations-6",
+  "name": "Giannis Antetokounmpo",
+  "displaySeries": "2023-24 Panini Hoops Presentations",
+  "title": "2023-24 Panini Hoops Presentations #6 SSP",
+  "team": "Milwaukee Bucks",
+  "year": "2023-24",
+  "set": "Panini NBA Hoops",
+  "insert": "Presentations",
+  "cardNumber": "6",
+  "parallel": "presentations_glitter_ssp",
+  "rookie": false,
+  "autograph": false,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.030,
+    "cornerRadius": 0.0,
+    "edgeColor": "#e6e5e0"
+  },
+  "slab": null,
+  "shader": {
+    "type": "glitter_border",
+    "holoIntensity": 0.94,
+    "specularIntensity": 0.96,
+    "goldFoilIntensity": 0.92,
+    "gloss": 0.16,
+    "rainbowScale": 1.38
+  }
+}

@@ -1717,7 +1717,184 @@ function createGoldenMirrorBackMaterial(backTex, backFoilMaskTex, shaderCfg = {}
   return mat;
 }
 
+// Authentic Panini NBA Hoops Presentations SSP shader:
+// - R channel: ultra-fine silver confetti/glitter holo border (neutral silver straight-on, vivid micro-sparkle prism fire on tilt)
+// - G channel: hot-stamped 24K gold glitter foil strictly on the NBA HOOPS logo
+// - Unmasked inner comic artwork & white nameplate: crisp glossy/satin painted cardstock (zero glitter, zero rainbow)
+function createGlitterBorderFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const holoIntensity = shaderCfg.holoIntensity ?? 0.94;
+  const specularIntensity = shaderCfg.specularIntensity ?? 0.96;
+  const goldFoilIntensity = shaderCfg.goldFoilIntensity ?? 0.92;
+  const gloss = shaderCfg.gloss ?? 0.16;
+  const rainbowScale = shaderCfg.rainbowScale ?? 1.38;
+
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uHoloIntensity: { value: holoIntensity },
+      uSpecularIntensity: { value: specularIntensity },
+      uGoldFoilIntensity: { value: goldFoilIntensity },
+      uGloss: { value: gloss },
+      uRainbowScale: { value: rainbowScale },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uHoloIntensity;
+      uniform float uSpecularIntensity;
+      uniform float uGoldFoilIntensity;
+      uniform float uGloss;
+      uniform float uRainbowScale;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      vec2 hash22(vec2 p) {
+        p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+        return fract(sin(p) * 43758.5453123);
+      }
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(234.34, 435.345));
+        p += dot(p, p + 34.23);
+        return fract(p.x * p.y);
+      }
+
+      vec3 spectralRainbow(float t) {
+        // Authentic silver-glitter pastel-vivid prism palette (ice cyan, magenta, violet, chartreuse gold)
+        return clamp(0.54 + 0.46 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67))), 0.0, 1.0);
+      }
+
+      vec2 glitterLayer(vec2 uv, vec2 grid, vec3 H, vec3 V, float sharpness) {
+        vec2 st = uv * grid;
+        vec2 cell = floor(st);
+        vec2 f = fract(st) - 0.5;
+        vec2 rnd = hash22(cell);
+        vec2 rnd2 = hash22(cell + vec2(41.7, 19.3));
+
+        // Slightly jittered micro-flake center and soft diamond/round falloff
+        vec2 offset = (rnd - 0.5) * 0.42;
+        float dist = length((f - offset) * vec2(1.0 + 0.35 * rnd2.x, 1.0 + 0.35 * rnd2.y));
+        float shape = smoothstep(0.46, 0.14, dist);
+
+        // Random tilted micro-facet normal per flake
+        vec3 facetN = normalize(vec3((rnd.x - 0.5) * 1.15, (rnd.y - 0.5) * 1.15, 1.0));
+        float align = max(dot(facetN, H), 0.0);
+        float flash = pow(align, sharpness) * shape;
+
+        // Second cross-angle response so flakes sparkle continuously across view angles
+        float phase = fract(rnd2.x + dot(V.xy, vec2(1.85, -1.55)) + dot(uv, vec2(0.8, 0.6)) * uRainbowScale);
+        return vec2(flash, phase);
+      }
+
+      void main() {
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.75).rgb;
+        vec3 maskSample = texture2D(uFoilMask, vUv).rgb;
+        float silverMask = smoothstep(0.08, 0.72, maskSample.r);
+        float goldMask = smoothstep(0.10, 0.72, maskSample.g) * (1.0 - silverMask);
+        float artMask = clamp(1.0 - silverMask - goldMask, 0.0, 1.0);
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.58, 0.85));
+        vec3 L2 = normalize(vec3(0.66, -0.22, 0.72));
+        vec3 L3 = normalize(vec3(0.12, 0.86, 0.50));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float tilt = smoothstep(0.025, 0.30, 1.0 - ndotv);
+        float fresnel = pow(1.0 - ndotv, 3.2);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        // True-to-photo crisp cardstock lighting
+        float diffuse = 0.78 + 0.17 * ndotl1 + 0.06 * ndotl2;
+        vec3 color = baseColor * diffuse;
+
+        // Clean glossy satin clearcoat on inner comic artwork & white nameplate (zero glitter, zero rainbow)
+        float artSpec = (pow(max(dot(N, H1), 0.0), 54.0) * 0.85 + pow(max(dot(N, H3), 0.0), 70.0) * 0.42) * uGloss * (0.18 + 0.82 * tilt);
+        color += vec3(0.98, 0.99, 1.0) * (artSpec + fresnel * 0.04) * artMask;
+
+        // --- Outer Silver Glitter / Confetti Holo Border (R channel) ---
+        if (silverMask > 0.005) {
+          vec3 R = reflect(-V, N);
+          float luma = dot(baseColor, vec3(0.299, 0.587, 0.114));
+          // Enhance subtle bright-vs-dark micro-flake contrast from the real scanned photo
+          float flakeRelief = smoothstep(0.45, 0.95, luma);
+
+          // Underlying smooth liquid silver prism band across the border
+          float prismWave = fract((vUv.x * 0.85 - vUv.y * 0.65) * uRainbowScale + R.x * 0.95 - R.y * 0.72);
+          vec3 prismHue = spectralRainbow(prismWave);
+          float sweepBand = pow(clamp(sin((vUv.x * 2.2 + vUv.y * 1.4 + R.x * 1.8 - R.y * 0.9) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 3.4);
+
+          // Dual-density micro-glitter sparkle layers (aligned with real Presentations flake scale)
+          vec2 g1a = glitterLayer(vUv, vec2(150.0, 210.0), H1, V, 11.0);
+          vec2 g1b = glitterLayer(vUv + vec2(0.13, 0.27), vec2(220.0, 308.0), H2, V, 14.0);
+          vec2 g2  = glitterLayer(vUv + vec2(0.41, 0.09), vec2(310.0, 434.0), H3, V, 16.0);
+
+          // Diamond-white specular pinpoints on top of the colored prism flakes
+          float whiteGlint = (pow(g1a.x, 1.5) * 1.2 + pow(g1b.x, 1.5) * 1.0 + pow(g2.x, 1.4) * 1.4);
+
+          // Subtle ambient rainbow shimmer even at gentle tilt, exploding into vibrant glitter fire as you turn
+          // Gently deepen silver base under angle so individual rainbow & diamond glitter flakes pop without clipping to flat white
+          float borderDrive = (0.14 + 0.86 * tilt);
+          vec3 silverBase = mix(baseColor * diffuse, baseColor * diffuse * (0.76 + 0.20 * flakeRelief), borderDrive * 0.62);
+          vec3 borderPrism = prismHue * (0.10 + 0.34 * sweepBand) * (0.35 + 0.65 * flakeRelief) * uHoloIntensity * borderDrive;
+          vec3 borderSparks = (spectralRainbow(g1a.y) * pow(g1a.x, 1.15) * 1.45 + spectralRainbow(g1b.y + 0.25) * pow(g1b.x, 1.15) * 1.30 + spectralRainbow(g2.y + 0.55) * pow(g2.x, 1.15) * 1.20) * uSpecularIntensity * (0.28 + 0.72 * borderDrive);
+          vec3 borderWhite = vec3(1.0, 0.99, 1.0) * (whiteGlint * 0.34 + sweepBand * 0.08 * flakeRelief) * uSpecularIntensity * borderDrive;
+          // Soft Fresnel rim sheen without blowing out the glitter texture
+          vec3 rimGlow = mix(vec3(0.82, 0.90, 1.0), prismHue, 0.65) * fresnel * 0.20;
+          vec3 litSilver = silverBase + borderPrism + borderSparks + borderWhite + rimGlow;
+          // Soft highlight shoulder compression preserves crisp rainbow micro-glitter on bright corners
+          litSilver = litSilver / (1.0 + max(litSilver - vec3(0.82), vec3(0.0)) * 0.85);
+          color = mix(color, litSilver, silverMask);
+        }
+
+        // --- Hot-stamped 24K Gold Glitter Foil strictly on "NBA HOOPS" (G channel) ---
+        if (goldMask > 0.005) {
+          vec3 R = reflect(-V, N);
+          vec2 gg1 = glitterLayer(vUv, vec2(260.0, 364.0), H1, V, 10.0);
+          vec2 gg2 = glitterLayer(vUv + vec2(0.31, 0.17), vec2(380.0, 532.0), H2, V, 13.0);
+          float diag = pow(clamp(sin((vUv.x * 3.0 + vUv.y * 1.2 + R.x * 1.75 - R.y * 0.8) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 3.0);
+          float goldSpec =
+            pow(max(dot(N, H1), 0.0), 20.0) * 0.9 +
+            pow(max(dot(N, H2), 0.0), 18.0) * 0.65 +
+            diag * 0.60;
+          vec3 goldBase = mix(vec3(0.98, 0.78, 0.26), vec3(1.0, 0.94, 0.68), clamp(diag * 0.7 + 0.25, 0.0, 1.0));
+          float goldSpark = (gg1.x * 1.5 + gg2.x * 1.3);
+          color += (goldBase * goldSpec * 0.72 + mix(vec3(1.0, 0.84, 0.34), vec3(1.0, 0.98, 0.85), 0.45) * goldSpark * 0.85) * goldMask * uGoldFoilIntensity * (0.20 + 0.80 * tilt);
+          color += vec3(1.0, 0.86, 0.40) * fresnel * goldMask * 0.28;
+        }
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+}
+
 function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
+  if (shaderCfg.type === 'glitter_border') {
+    return createGlitterBorderFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  }
   if (shaderCfg.type === 'golden_mirror') {
     return createGoldenMirrorFrontMaterial(frontTex, foilMaskTex, shaderCfg);
   }
