@@ -14,7 +14,8 @@
   "assets": {
     "front": "front.png",
     "back": "back.png",
-    "foilMask": "foil_mask.png"
+    "foilMask": "foil_mask.png",
+    "slabFront": "slab_front.png"
   },
   "dimensions": {
     "width": 2.5,
@@ -23,7 +24,23 @@
     "cornerRadius": 0.0,
     "edgeColor": "#e6e4e0"
   },
-  "slab": null,
+  "slab": {
+    "type": "panini_onetouch",
+    "enabledByDefault": true,
+    "toggleable": false,
+    "width": 2.94,
+    "height": 4.28,
+    "thickness": 0.21,
+    "cornerRadius": 0.065,
+    "cardWidth": 2.5,
+    "cardHeight": 3.5,
+    "cardThickness": 0.072,
+    "cardCenterX": 0.0,
+    "cardCenterY": -0.14,
+    "magnetX": 0.0,
+    "magnetY": 1.84,
+    "magnetRadius": 0.155
+  },
   "shader": {
     "type": "matte_gold_foil",
     "foilIntensity": 0.92,

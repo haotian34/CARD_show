@@ -65,6 +65,17 @@ body {
     0 0 0 1px rgba(195, 214, 234, 0.22);
 }
 
+/* Vertical Panini Factory-Sealed One-Touch Brick */
+#card-pet.onetouch-mode {
+  aspect-ratio: 2.94 / 4.28;
+  border-radius: 5px;
+  box-shadow:
+    0 12px 24px rgba(0, 0, 0, 0.44),
+    0 2px 7px rgba(0, 0, 0, 0.26),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 0 0 1px rgba(195, 214, 234, 0.22);
+}
+
 /* PSA Slab outer silhouette */
 #card-pet.slab-mode {
   aspect-ratio: 602 / 1018;

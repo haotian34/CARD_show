@@ -1,0 +1,35 @@
+{
+  "id": "scottie-barnes-2021-noir-spotlight-signatures-71-99",
+  "name": "Scottie Barnes",
+  "displaySeries": "2021-22 Panini Noir Spotlight Signatures /99",
+  "title": "2021-22 Panini Noir Spotlight Signatures Horizontal #SSH-SBA Gold Ink RC (71/99)",
+  "team": "Toronto Raptors",
+  "year": "2021-22",
+  "set": "Panini Noir",
+  "insert": "Spotlight Signatures Horizontal",
+  "cardNumber": "SSH-SBA",
+  "serial": "71/99",
+  "parallel": "spotlight_signatures_horizontal_99",
+  "rookie": true,
+  "autograph": true,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 3.5,
+    "height": 2.5,
+    "thickness": 0.086,
+    "cornerRadius": 0.0,
+    "edgeColor": "#ebe9e4"
+  },
+  "slab": null,
+  "shader": {
+    "type": "noir_shadow_auto",
+    "foilIntensity": 0.96,
+    "inkGloss": 0.38,
+    "embossStrength": 0.24,
+    "paperGloss": 0.04
+  }
+}

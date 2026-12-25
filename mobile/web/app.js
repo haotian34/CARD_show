@@ -124,7 +124,9 @@ function updateMeta() {
   if (!activeCard) return;
 
   const slab = usesSlab(activeCard);
+  const isOneTouch = slab && activeCard.slab?.type === 'panini_onetouch';
   els.heroCard.classList.toggle('slab', slab);
+  els.heroCard.classList.toggle('onetouch', isOneTouch);
   els.heroCard.classList.toggle('landscape', isLandscape(activeCard));
   els.heroCard.setAttribute('aria-label', `打开 ${activeCard.title || activeCard.name} 的 3D 展示`);
 

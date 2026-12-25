@@ -1919,11 +1919,12 @@ function createOneTouchAcrylicChassisMaterial() {
 function createOneTouchGlassPlateMaterial(slabCfg, flipX = false) {
   const halfW = slabCfg.width / 2;
   const halfH = slabCfg.height / 2;
+  const isVertical = slabCfg.height > slabCfg.width;
   const xSign = flipX ? -1.0 : 1.0;
-  const cardCx = (slabCfg.cardCenterX ?? 0.0) * xSign;
-  const cardCy = slabCfg.cardCenterY ?? 0.0;
-  const magX = (slabCfg.magnetX ?? (halfW - 0.30)) * xSign;
-  const magY = slabCfg.magnetY ?? 0.0;
+  const cardCx = (slabCfg.cardCenterX ?? (isVertical ? 0.0 : -0.14)) * xSign;
+  const cardCy = slabCfg.cardCenterY ?? (isVertical ? -0.14 : 0.0);
+  const magX = (slabCfg.magnetX ?? (isVertical ? 0.0 : halfW - 0.30)) * xSign;
+  const magY = slabCfg.magnetY ?? (isVertical ? halfH - 0.30 : 0.0);
   const magR = slabCfg.magnetRadius ?? 0.155;
 
   return new THREE.ShaderMaterial({
@@ -2020,15 +2021,114 @@ function createOneTouchGlassPlateMaterial(slabCfg, flipX = false) {
   });
 }
 
-function createPaniniSealCanvasTexture(kind) {
+function createPaniniSealCanvasTexture(kind, vertical = false) {
   const c = document.createElement('canvas');
-  c.width = kind === 'spine' ? 256 : 512;
-  c.height = 768;
+  if (vertical) {
+    c.width = 504;
+    c.height = kind === 'spine' ? 265 : 540;
+  } else {
+    c.width = kind === 'spine' ? 256 : 512;
+    c.height = 768;
+  }
   const ctx = c.getContext('2d');
   const w = c.width;
   const h = c.height;
 
   ctx.clearRect(0, 0, w, h);
+
+  if (vertical) {
+    // Vertical One-Touch seal: same die-cut white/red/CS strip rotated vertically over the top edge
+    const drawBottomRoundedTab = (roundBottom) => {
+      const r = 74;
+      ctx.beginPath();
+      if (roundBottom) {
+        ctx.moveTo(8, 0);
+        ctx.lineTo(w - 8, 0);
+        ctx.lineTo(w - 8, h - r);
+        ctx.quadraticCurveTo(w - 8, h - 8, w - r, h - 8);
+        ctx.lineTo(r, h - 8);
+        ctx.quadraticCurveTo(8, h - 8, 8, h - r);
+        ctx.closePath();
+      } else {
+        ctx.rect(8, 0, w - 16, h);
+      }
+      ctx.fillStyle = '#f6f5f1';
+      ctx.fill();
+      ctx.strokeStyle = '#d6d2c9';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    };
+
+    const bx = Math.round(w * 0.20);
+    const bw = w - bx * 2;
+
+    if (kind === 'front') {
+      // Top front flap: narrow vertical white tab rounded at bottom, vertical red outlined box with rotated 'PAN'
+      drawBottomRoundedTab(true);
+      const boxBottom = h - 66;
+      ctx.strokeStyle = '#c4242c';
+      ctx.lineWidth = 18;
+      ctx.strokeRect(bx, -20, bw, boxBottom + 20);
+      ctx.save();
+      ctx.translate(w * 0.505, boxBottom * 0.52);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = '#c4242c';
+      ctx.font = '900 172px "Arial Black", Arial, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillText('PAN', 0, 0);
+      ctx.restore();
+    } else if (kind === 'spine') {
+      // Top thick acrylic spine wrap: continues vertical red box + rotated 'INI' seamlessly from front to back
+      drawBottomRoundedTab(false);
+      ctx.strokeStyle = '#c4242c';
+      ctx.lineWidth = 18;
+      ctx.strokeRect(bx, -20, bw, h + 40);
+      ctx.save();
+      ctx.translate(w * 0.505, h * 0.50);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = '#c4242c';
+      ctx.font = '900 144px "Arial Black", Arial, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillText('INI', 0, 0);
+      ctx.restore();
+    } else {
+      // Top back flap: narrow vertical white tab rounded at bottom, vertical solid red box with rotated 'CS'
+      drawBottomRoundedTab(true);
+      const by = 54;
+      const bh = 356;
+      const rr = 30;
+      ctx.beginPath();
+      ctx.moveTo(bx + rr, by);
+      ctx.lineTo(bx + bw - rr, by);
+      ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + rr);
+      ctx.lineTo(bx + bw, by + bh - rr);
+      ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - rr, by + bh);
+      ctx.lineTo(bx + rr, by + bh);
+      ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - rr);
+      ctx.lineTo(bx, by + rr);
+      ctx.quadraticCurveTo(bx, by, bx + rr, by);
+      ctx.closePath();
+      ctx.fillStyle = '#c4242c';
+      ctx.fill();
+      ctx.save();
+      ctx.translate(w * 0.495, by + bh * 0.50);
+      ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = '#f8f7f4';
+      ctx.font = '900 184px "Arial Black", Arial, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillText('CS', 0, 0);
+      ctx.restore();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    tex.needsUpdate = true;
+    return tex;
+  }
 
   const drawRoundedTab = (roundLeft, roundRight) => {
     const r = 74;
@@ -2126,8 +2226,9 @@ function createPaniniOneTouchAssembly(card, textures) {
   const s = card.slab;
   const root = new THREE.Group();
   const meshes = [];
-  const cardCx = s.cardCenterX ?? -0.14;
-  const cardCy = s.cardCenterY ?? 0.0;
+  const isVertical = s.height > s.width;
+  const cardCx = s.cardCenterX ?? (isVertical ? 0.0 : -0.14);
+  const cardCy = s.cardCenterY ?? (isVertical ? -0.14 : 0.0);
   const halfW = s.width / 2;
   const halfH = s.height / 2;
 
@@ -2194,7 +2295,7 @@ function createPaniniOneTouchAssembly(card, textures) {
   seamLoop.renderOrder = 2;
   root.add(seamLoop);
 
-  // 4) Left-side dual interlock hinge posts (matching real horizontal One-Touch)
+  // 4) Dual interlock hinge posts (bottom rim for vertical One-Touch, left rim for horizontal One-Touch)
   const hingeMat = new THREE.MeshPhysicalMaterial({
     color: 0xaab8cc,
     transparent: true,
@@ -2202,17 +2303,27 @@ function createPaniniOneTouchAssembly(card, textures) {
     roughness: 0.24,
     metalness: 0.04,
   });
-  const hingeGeom = new THREE.BoxGeometry(0.10, 0.26, s.thickness * 0.56);
-  for (const hy of [-0.90, 0.90]) {
-    const post = new THREE.Mesh(hingeGeom, hingeMat);
-    post.position.set(-halfW + 0.12, hy, 0);
-    post.renderOrder = 1;
-    root.add(post);
+  if (isVertical) {
+    const hingeGeom = new THREE.BoxGeometry(0.26, 0.10, s.thickness * 0.56);
+    for (const hx of [-0.90, 0.90]) {
+      const post = new THREE.Mesh(hingeGeom, hingeMat);
+      post.position.set(hx, -halfH + 0.12, 0);
+      post.renderOrder = 1;
+      root.add(post);
+    }
+  } else {
+    const hingeGeom = new THREE.BoxGeometry(0.10, 0.26, s.thickness * 0.56);
+    for (const hy of [-0.90, 0.90]) {
+      const post = new THREE.Mesh(hingeGeom, hingeMat);
+      post.position.set(-halfW + 0.12, hy, 0);
+      post.renderOrder = 1;
+      root.add(post);
+    }
   }
 
-  // 5) Embedded circular chrome neodymium magnet + frosted socket sleeve on the right rim
-  const magX = s.magnetX ?? (halfW - 0.30);
-  const magY = s.magnetY ?? 0.0;
+  // 5) Embedded circular chrome neodymium magnet + frosted socket sleeve (top rim for vertical, right rim for horizontal)
+  const magX = s.magnetX ?? (isVertical ? 0.0 : halfW - 0.30);
+  const magY = s.magnetY ?? (isVertical ? halfH - 0.30 : 0.0);
   const magR = s.magnetRadius ?? 0.155;
 
   const magnetGeom = new THREE.CylinderGeometry(magR, magR, s.thickness * 0.50, 36);
@@ -2267,15 +2378,11 @@ function createPaniniOneTouchAssembly(card, textures) {
   root.add(glassFront, glassBack);
   meshes.push(glassFront, glassBack);
 
-  // 7) Authentic 3D wrap-around Panini Factory Seal Sticker ("原封贴": front PAN -> right edge INI -> back CS)
-  const sealH = 0.68;
-  const flapW = 0.45;
-  const outerX = halfW + bevelS;
+  // 7) Authentic 3D wrap-around Panini Factory Seal Sticker ("原封贴")
   const outerZ = s.thickness / 2 + 0.0055;
-
-  const sealFrontTex = createPaniniSealCanvasTexture('front');
-  const sealSpineTex = createPaniniSealCanvasTexture('spine');
-  const sealBackTex = createPaniniSealCanvasTexture('back');
+  const sealFrontTex = createPaniniSealCanvasTexture('front', isVertical);
+  const sealSpineTex = createPaniniSealCanvasTexture('spine', isVertical);
+  const sealBackTex = createPaniniSealCanvasTexture('back', isVertical);
 
   const makeSealMat = (tex) =>
     new THREE.MeshStandardMaterial({
@@ -2288,19 +2395,49 @@ function createPaniniOneTouchAssembly(card, textures) {
       polygonOffsetFactor: -1,
     });
 
-  const frontFlap = new THREE.Mesh(new THREE.PlaneGeometry(flapW, sealH), makeSealMat(sealFrontTex));
-  frontFlap.position.set(outerX - flapW / 2 + 0.002, 0, outerZ);
-  frontFlap.renderOrder = 3;
+  let frontFlap;
+  let spineFlap;
+  let backFlap;
 
-  const spineFlap = new THREE.Mesh(new THREE.PlaneGeometry(outerZ * 2, sealH), makeSealMat(sealSpineTex));
-  spineFlap.rotation.y = Math.PI / 2;
-  spineFlap.position.set(outerX + 0.0025, 0, 0);
-  spineFlap.renderOrder = 3;
+  if (isVertical) {
+    // Vertical One-Touch: narrow vertical seal strip wrapped over top center edge (front PAN -> top spine INI -> back CS)
+    const sealW = 0.42;
+    const flapH = 0.45;
+    const outerY = halfH + bevelS;
 
-  const backFlap = new THREE.Mesh(new THREE.PlaneGeometry(flapW, sealH), makeSealMat(sealBackTex));
-  backFlap.rotation.y = Math.PI;
-  backFlap.position.set(outerX - flapW / 2 + 0.002, 0, -outerZ);
-  backFlap.renderOrder = 3;
+    frontFlap = new THREE.Mesh(new THREE.PlaneGeometry(sealW, flapH), makeSealMat(sealFrontTex));
+    frontFlap.position.set(0, outerY - flapH / 2 + 0.002, outerZ);
+    frontFlap.renderOrder = 3;
+
+    spineFlap = new THREE.Mesh(new THREE.PlaneGeometry(sealW, outerZ * 2), makeSealMat(sealSpineTex));
+    spineFlap.rotation.x = -Math.PI / 2;
+    spineFlap.position.set(0, outerY + 0.0025, 0);
+    spineFlap.renderOrder = 3;
+
+    backFlap = new THREE.Mesh(new THREE.PlaneGeometry(sealW, flapH), makeSealMat(sealBackTex));
+    backFlap.rotation.y = Math.PI;
+    backFlap.position.set(0, outerY - flapH / 2 + 0.002, -outerZ);
+    backFlap.renderOrder = 3;
+  } else {
+    // Horizontal One-Touch: wraps over right edge (front PAN -> right spine INI -> back CS)
+    const sealH = 0.68;
+    const flapW = 0.45;
+    const outerX = halfW + bevelS;
+
+    frontFlap = new THREE.Mesh(new THREE.PlaneGeometry(flapW, sealH), makeSealMat(sealFrontTex));
+    frontFlap.position.set(outerX - flapW / 2 + 0.002, 0, outerZ);
+    frontFlap.renderOrder = 3;
+
+    spineFlap = new THREE.Mesh(new THREE.PlaneGeometry(outerZ * 2, sealH), makeSealMat(sealSpineTex));
+    spineFlap.rotation.y = Math.PI / 2;
+    spineFlap.position.set(outerX + 0.0025, 0, 0);
+    spineFlap.renderOrder = 3;
+
+    backFlap = new THREE.Mesh(new THREE.PlaneGeometry(flapW, sealH), makeSealMat(sealBackTex));
+    backFlap.rotation.y = Math.PI;
+    backFlap.position.set(outerX - flapW / 2 + 0.002, 0, -outerZ);
+    backFlap.renderOrder = 3;
+  }
 
   root.add(frontFlap, spineFlap, backFlap);
   meshes.push(frontFlap, spineFlap, backFlap);

@@ -133,9 +133,11 @@ function applyCardVisual(card) {
   const useSlab = Boolean(card.slabEnabled && card.urls?.slabFront);
   const isLandscapeDims = Boolean(card.dimensions && Number(card.dimensions.width) > Number(card.dimensions.height));
   const isLandscapeSlab = useSlab && Boolean(card.slab && Number(card.slab.width) > Number(card.slab.height));
+  const isPortraitOneTouch = useSlab && !isLandscapeSlab && card.slab?.type === 'panini_onetouch';
   const isLandscape = !useSlab && isLandscapeDims;
   const isBaseCard = card.shader?.type === 'base_card' || card.shader?.type === 'national_treasures_patch';
-  petEl.classList.toggle('slab-mode', useSlab && !isLandscapeSlab);
+  petEl.classList.toggle('slab-mode', useSlab && !isLandscapeSlab && !isPortraitOneTouch);
+  petEl.classList.toggle('onetouch-mode', isPortraitOneTouch);
   petEl.classList.toggle('landscape-slab-mode', isLandscapeSlab);
   petEl.classList.toggle('landscape-mode', isLandscape);
   petEl.classList.toggle('no-refract', isBaseCard);

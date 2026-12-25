@@ -25,6 +25,12 @@ const PET_SIZES_SLAB = {
   large: { width: 164, height: 268 },
 };
 
+const PET_SIZES_ONETOUCH = {
+  small: { width: 128, height: 176 },
+  medium: { width: 148, height: 208 },
+  large: { width: 188, height: 264 },
+};
+
 const PET_SIZES_LANDSCAPE_SLAB = {
   small: { width: 176, height: 128 },
   medium: { width: 208, height: 148 },
@@ -161,10 +167,13 @@ function getPetSizeDimensions(sizeKey = prefs.petSize, slabEnabled = null, lands
   const active = getActiveCard();
   const useSlab = slabEnabled !== null ? Boolean(slabEnabled) : Boolean(active?.slabEnabled);
   const useLandscape = landscape !== null ? Boolean(landscape) : isLandscapeCard(active);
+  const isPortraitOneTouch = useSlab && !useLandscape && active?.slab?.type === 'panini_onetouch';
   const table = useSlab
     ? useLandscape
       ? PET_SIZES_LANDSCAPE_SLAB
-      : PET_SIZES_SLAB
+      : isPortraitOneTouch
+        ? PET_SIZES_ONETOUCH
+        : PET_SIZES_SLAB
     : useLandscape
       ? PET_SIZES_LANDSCAPE
       : PET_SIZES_RAW;

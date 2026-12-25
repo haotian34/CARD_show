@@ -382,6 +382,12 @@ svg {
   border-radius: 7px;
 }
 
+.hero-card.slab.onetouch {
+  width: min(64vw, 256px);
+  aspect-ratio: 2.94 / 4.28;
+  border-radius: 7px;
+}
+
 .hero-card.landscape {
   width: min(86vw, 354px);
   aspect-ratio: 3.5 / 2.5;
@@ -389,7 +395,8 @@ svg {
 }
 
 .hero-card.landscape.slab {
-  aspect-ratio: 602 / 420;
+  width: min(86vw, 354px);
+  aspect-ratio: 4.28 / 2.94;
 }
 
 .hero-card:active {
