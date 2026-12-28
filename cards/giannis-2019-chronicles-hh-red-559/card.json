@@ -1,0 +1,36 @@
+{
+  "id": "giannis-2019-chronicles-hh-red-559",
+  "name": "Giannis Antetokounmpo",
+  "displaySeries": "2019-20 Panini Chronicles Hometown Heroes Red /149",
+  "title": "2019-20 Panini Chronicles Hometown Heroes #559 Red Prizm 044/149",
+  "badge": "红折 /149 · 裸卡",
+  "team": "Milwaukee Bucks",
+  "year": "2019-20",
+  "set": "Panini Chronicles Hometown Heroes",
+  "cardNumber": "#559",
+  "serial": "044/149",
+  "parallel": "red_prizm",
+  "rookie": false,
+  "autograph": false,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.036,
+    "cornerRadius": 0.0,
+    "edgeColor": "#d2c8be"
+  },
+  "slab": null,
+  "shader": {
+    "type": "red_prizm",
+    "holoIntensity": 0.96,
+    "redFoilIntensity": 0.62,
+    "specularIntensity": 0.90,
+    "gloss": 0.16,
+    "rainbowScale": 1.32
+  }
+}

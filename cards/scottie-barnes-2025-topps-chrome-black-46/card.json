@@ -1,0 +1,35 @@
+{
+  "id": "scottie-barnes-2025-topps-chrome-black-46",
+  "name": "Scottie Barnes",
+  "displaySeries": "2025-26 Topps Chrome Black Refractor /299",
+  "title": "2025-26 Topps Chrome Black #46 Refractor 130/299",
+  "badge": "黑铬折射 /299 · 裸卡",
+  "team": "Toronto Raptors",
+  "year": "2025-26",
+  "set": "Topps Chrome Black",
+  "cardNumber": "#46",
+  "serial": "130/299",
+  "parallel": "chrome_black_refractor",
+  "rookie": false,
+  "autograph": false,
+  "assets": {
+    "front": "front.png",
+    "back": "back.png",
+    "foilMask": "foil_mask.png"
+  },
+  "dimensions": {
+    "width": 2.5,
+    "height": 3.5,
+    "thickness": 0.036,
+    "cornerRadius": 0.0,
+    "edgeColor": "#3a3d42"
+  },
+  "slab": null,
+  "shader": {
+    "type": "chrome_black_refractor",
+    "holoIntensity": 0.94,
+    "specularIntensity": 0.92,
+    "gloss": 0.16,
+    "rainbowScale": 1.36
+  }
+}

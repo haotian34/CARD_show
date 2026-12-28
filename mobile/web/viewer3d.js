@@ -1903,7 +1903,665 @@ function createGlitterBorderFrontMaterial(frontTex, foilMaskTex, shaderCfg = {})
   });
 }
 
+// Authentic 2025-26 Topps Comic Court SSP rainbow foilboard shader:
+// R = bare silver rainbow foilboard (outer border, comic panel gutters, top slash)
+// G = dark green comic panels printed over foil (deep emerald satin luster, zero washout)
+// B = metallic foil lettering (BUCKS, Milwaukee script, embossed Topps logo)
+// Opaque white-ink cutouts (Giannis, speech bubble, $1.79 US, ISSUE #34, Bucks circle) stay pure glossy cardstock
+function createComicCourtFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const holoIntensity = shaderCfg.holoIntensity ?? 0.96;
+  const panelFoilIntensity = shaderCfg.panelFoilIntensity ?? 0.34;
+  const specularIntensity = shaderCfg.specularIntensity ?? 0.92;
+  const gloss = shaderCfg.gloss ?? 0.16;
+  const rainbowScale = shaderCfg.rainbowScale ?? 1.38;
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uHoloIntensity: { value: holoIntensity },
+      uPanelFoilIntensity: { value: panelFoilIntensity },
+      uSpecularIntensity: { value: specularIntensity },
+      uGloss: { value: gloss },
+      uRainbowScale: { value: rainbowScale },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uHoloIntensity;
+      uniform float uPanelFoilIntensity;
+      uniform float uSpecularIntensity;
+      uniform float uGloss;
+      uniform float uRainbowScale;
+      uniform float uTime;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      // Vivid authentic Topps flagship rainbow foilboard spectrum (cyan, emerald, gold, magenta, electric blue)
+      vec3 comicRainbowSpectrum(float t) {
+        vec3 a = vec3(0.52, 0.50, 0.54);
+        vec3 b = vec3(0.48, 0.50, 0.46);
+        vec3 c = vec3(1.0, 1.0, 1.0);
+        vec3 d = vec3(0.05, 0.37, 0.70);
+        vec3 raw = clamp(a + b * cos(6.2831853 * (c * t + d)), 0.0, 1.0);
+        float l = dot(raw, vec3(0.3333));
+        return clamp(mix(vec3(l), raw, 1.42), 0.0, 1.0);
+      }
+
+      void main() {
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.75).rgb;
+        vec3 maskSample = texture2D(uFoilMask, vUv).rgb;
+        float bareMask = smoothstep(0.06, 0.65, maskSample.r);
+        float panelMask = smoothstep(0.08, 0.68, maskSample.g) * (1.0 - bareMask);
+        float textMask = smoothstep(0.08, 0.68, maskSample.b) * (1.0 - bareMask);
+        float artMask = clamp(1.0 - bareMask - panelMask - textMask, 0.0, 1.0);
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 R = reflect(-V, N);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.58, 0.85));
+        vec3 L2 = normalize(vec3(0.66, -0.22, 0.72));
+        vec3 L3 = normalize(vec3(0.12, 0.86, 0.50));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float tilt = smoothstep(0.015, 0.28, 1.0 - ndotv);
+        float fresnel = pow(1.0 - ndotv, 2.7);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        float diffuse = 0.76 + 0.19 * ndotl1 + 0.06 * ndotl2;
+        vec3 litColor = baseColor * diffuse;
+        vec3 color = litColor;
+
+        // Grounded satin non-glary finish on opaque cutouts & Giannis (zero rainbow bleed, zero whitewash glare)
+        if (artMask > 0.005) {
+          float artDiffuse = 0.74 + 0.14 * ndotl1 + 0.04 * ndotl2;
+          vec3 litArt = baseColor * artDiffuse;
+          float artLuma = dot(baseColor, vec3(0.299, 0.587, 0.114));
+          // Suppress specular glare on bright white sleeve/tights/skin highlights so player stays crisp & easy on the eyes
+          float hiGuard = smoothstep(0.92, 0.45, artLuma);
+          float artSpec = (pow(max(dot(N, H1), 0.0), 76.0) * 0.65 + pow(max(dot(N, H3), 0.0), 96.0) * 0.30) * uGloss * 0.28 * (0.14 + 0.86 * tilt) * hiGuard;
+          litArt += vec3(0.98, 0.99, 1.0) * (artSpec + fresnel * 0.015 * hiGuard);
+          // Velvety highlight shoulder prevents bright white/skin blowouts under grazing lights
+          litArt = litArt / (1.0 + max(litArt - vec3(0.80), vec3(0.0)) * 0.48);
+          color = mix(color, litArt, artMask);
+        }
+
+        // Smooth diagonal + subtly warped rainbow diffraction wave matching Topps flagship foilboard
+        float diagCoord = vUv.x * 0.82 + vUv.y * 0.54;
+        float crossCoord = vUv.x * 0.38 - vUv.y * 0.78;
+        float waveWarp = sin(vUv.y * 4.8 + R.x * 2.3) * 0.11;
+        float phase = (diagCoord + waveWarp) * uRainbowScale + R.x * 1.48 - R.y * 0.72;
+        float phase2 = crossCoord * uRainbowScale * 1.15 - R.x * 0.95 + R.y * 1.25 + 0.36;
+        vec3 rainbow = mix(comicRainbowSpectrum(phase), comicRainbowSpectrum(phase2), 0.28);
+
+        float band1 = pow(clamp(sin((diagCoord * 1.85 + R.x * 1.60 - R.y * 0.72) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 2.1);
+        float band2 = pow(clamp(sin((crossCoord * 1.55 - R.x * 1.35 + R.y * 0.92) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 2.6);
+        float specBand = pow(max(dot(N, H1), 0.0), 12.0) * 0.92 + pow(max(dot(N, H2), 0.0), 10.0) * 0.72;
+
+        // 1) Bare silver rainbow foilboard (outer border, comic panel gutters, top slash)
+        if (bareMask > 0.005) {
+          float maxC = max(max(baseColor.r, baseColor.g), baseColor.b);
+          // Protect jet-black comic ink cracks, panel borders & outlines so they never wash out under rainbow glare
+          float inkGuard = smoothstep(0.14, 0.44, maxC);
+          float foilSweep = (0.30 + 0.70 * band1 + 0.32 * band2 + 0.58 * specBand) * (0.20 + 0.80 * tilt);
+          float holoStrength = bareMask * inkGuard * uHoloIntensity * foilSweep;
+
+          // Rich liquid rainbow reflection tinted naturally onto silver foilboard
+          vec3 foilRefract = mix(
+            litColor * (0.48 + 1.08 * rainbow),
+            litColor * 0.44 + rainbow * 0.68,
+            0.56
+          );
+          vec3 litBare = mix(litColor, foilRefract, clamp(holoStrength * 0.90, 0.0, 0.88));
+
+          // Gleaming liquid-foil specular flash & prismatic rim glint
+          float foilSpec = pow(max(dot(N, H1), 0.0), 28.0) * 0.70 + pow(max(dot(N, H2), 0.0), 22.0) * 0.46;
+          litBare += mix(vec3(0.97, 0.99, 1.0), rainbow, 0.58) * foilSpec * inkGuard * uSpecularIntensity * (0.22 + 0.78 * tilt) * 0.58;
+          litBare += mix(vec3(0.84, 0.94, 1.0), rainbow, 0.62) * fresnel * inkGuard * 0.30;
+          // Gentle highlight shoulder keeps intense rainbow waves rich instead of clipping flat white
+          litBare = litBare / (1.0 + max(litBare - vec3(0.84), vec3(0.0)) * 0.78);
+          color = mix(color, litBare, bareMask);
+        }
+
+        // 2) Dark green comic panels printed over foilboard (subtle emerald-iridescent sheen, preserves deep ink)
+        if (panelMask > 0.005) {
+          float pLuma = dot(baseColor, vec3(0.299, 0.587, 0.114));
+          float pInk = smoothstep(0.06, 0.32, pLuma);
+          vec3 emeraldSheen = mix(vec3(0.18, 0.88, 0.48), rainbow, 0.42);
+          float pEnergy = (0.38 * band1 + 0.52 * specBand + 0.25 * band2) * tilt * pInk;
+          vec3 litPanel = litColor + emeraldSheen * pEnergy * uPanelFoilIntensity * 0.46;
+          float pSpec = (pow(max(dot(N, H1), 0.0), 46.0) * 0.65 + pow(max(dot(N, H3), 0.0), 60.0) * 0.35) * uGloss * (0.18 + 0.82 * tilt);
+          litPanel += mix(vec3(0.92, 1.0, 0.95), rainbow, 0.35) * (pSpec + fresnel * 0.08 * pInk);
+          color = mix(color, litPanel, panelMask);
+        }
+
+        // 3) Metallic foil lettering (BUCKS, Milwaukee script, embossed Topps logo)
+        if (textMask > 0.005) {
+          float tLuma = dot(baseColor, vec3(0.299, 0.587, 0.114));
+          float tBright = smoothstep(0.38, 0.82, tLuma);
+          float tSpec = pow(max(dot(N, H1), 0.0), 22.0) * 0.75 + pow(max(dot(N, H2), 0.0), 18.0) * 0.55 + band1 * 0.38;
+          vec3 tRainbow = mix(vec3(0.98, 0.99, 0.96), rainbow, 0.42);
+          vec3 litText = mix(litColor, litColor * 0.62 + tRainbow * 0.52, clamp(tBright * tSpec * tilt * 0.62, 0.0, 0.58));
+          litText += tRainbow * fresnel * tBright * 0.18;
+          color = mix(color, litText, textMask);
+        }
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+  animatedShaders.push(mat);
+  return mat;
+}
+
+// Authentic Panini Chronicles Hometown Heroes Red Prizm /149 shader
+// (liquid silver mirror halo & frame + anodized crimson crosshatch metallic field + rainbow foil name stamp)
+function createRedPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const holoIntensity = shaderCfg.holoIntensity ?? 0.96;
+  const redFoilIntensity = shaderCfg.redFoilIntensity ?? 0.62;
+  const specularIntensity = shaderCfg.specularIntensity ?? 0.90;
+  const gloss = shaderCfg.gloss ?? 0.16;
+  const rainbowScale = shaderCfg.rainbowScale ?? 1.32;
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uHoloIntensity: { value: holoIntensity },
+      uRedFoilIntensity: { value: redFoilIntensity },
+      uSpecularIntensity: { value: specularIntensity },
+      uGloss: { value: gloss },
+      uRainbowScale: { value: rainbowScale },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uHoloIntensity;
+      uniform float uRedFoilIntensity;
+      uniform float uSpecularIntensity;
+      uniform float uGloss;
+      uniform float uRainbowScale;
+      uniform float uTime;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      // Vivid authentic Panini Silver Prizm optical diffraction spectrum
+      vec3 redPrizmSpectrum(float t) {
+        vec3 a = vec3(0.51, 0.50, 0.53);
+        vec3 b = vec3(0.49, 0.50, 0.47);
+        vec3 c = vec3(1.0, 1.0, 1.0);
+        vec3 d = vec3(0.02, 0.35, 0.68);
+        vec3 raw = clamp(a + b * cos(6.2831853 * (c * t + d)), 0.0, 1.0);
+        float l = dot(raw, vec3(0.299, 0.587, 0.114));
+        return clamp(mix(vec3(l), raw, 1.40), 0.0, 1.0);
+      }
+
+      void main() {
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.75).rgb;
+        vec3 maskSample = texture2D(uFoilMask, vUv).rgb;
+        float silverMask = smoothstep(0.05, 0.65, maskSample.r);
+        float metalFieldMask = smoothstep(0.06, 0.65, maskSample.g) * (1.0 - silverMask);
+        float textMask = smoothstep(0.06, 0.62, maskSample.b) * (1.0 - silverMask);
+        float artMask = clamp(1.0 - silverMask - metalFieldMask - textMask, 0.0, 1.0);
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 R = reflect(-V, N);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.58, 0.86));
+        vec3 L2 = normalize(vec3(0.66, -0.22, 0.72));
+        vec3 L3 = normalize(vec3(0.12, 0.84, 0.54));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float tilt = smoothstep(0.015, 0.30, 1.0 - ndotv);
+        float fresnel = pow(1.0 - ndotv, 2.5);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        float diffuse = 0.78 + 0.18 * ndotl1 + 0.05 * ndotl2;
+        vec3 litColor = baseColor * diffuse;
+        vec3 color = litColor;
+
+        // Grounded crisp satin chrome finish on Giannis cutout, HH crest & white ribbon (zero glare)
+        if (artMask > 0.005) {
+          float artDiffuse = 0.76 + 0.16 * ndotl1 + 0.05 * ndotl2;
+          vec3 litArt = baseColor * artDiffuse;
+          float artLuma = dot(baseColor, vec3(0.299, 0.587, 0.114));
+          float hiGuard = smoothstep(0.94, 0.48, artLuma);
+          float artSpec = (pow(max(dot(N, H1), 0.0), 74.0) * 0.65 + pow(max(dot(N, H3), 0.0), 96.0) * 0.32) * uGloss * 0.42 * (0.16 + 0.84 * tilt) * hiGuard;
+          litArt += vec3(0.98, 0.99, 1.0) * (artSpec + fresnel * 0.025 * hiGuard);
+          litArt = litArt / (1.0 + max(litArt - vec3(0.86), vec3(0.0)) * 0.35);
+          color = mix(color, litArt, artMask);
+        }
+
+        // Smooth liquid Silver Prizm diffraction waves
+        float diagCoord = vUv.x * 0.84 + vUv.y * 0.56;
+        float crossCoord = vUv.x * 0.40 - vUv.y * 0.78;
+        float tiltDrive = R.x * 1.38 - R.y * 0.74;
+        float phase = diagCoord * uRainbowScale + tiltDrive + 0.16;
+        float phaseCross = crossCoord * uRainbowScale * 1.12 - R.x * 0.92 + R.y * 1.18 + 0.48;
+        vec3 rainbow = mix(redPrizmSpectrum(phase), redPrizmSpectrum(phaseCross), 0.25);
+
+        float band1 = exp(-pow((fract(diagCoord * 0.65 + tiltDrive * 0.46 + 0.25) - 0.5) * 3.1, 2.0));
+        float band2 = exp(-pow((fract(crossCoord * 0.55 - R.x * 0.48 + R.y * 0.40 + 0.62) - 0.5) * 4.0, 2.0)) * 0.64;
+        float specBand = pow(max(dot(N, H1), 0.0), 10.0) * 0.90 + pow(max(dot(N, H2), 0.0), 9.0) * 0.66;
+
+        // 1) Pure Mirror Silver Prizm halo, double rounded frame, vertical gold lines & side bars
+        if (silverMask > 0.005) {
+          float sweep = (0.28 + 0.72 * band1 + 0.35 * band2 + 0.50 * specBand) * (0.22 + 0.78 * tilt);
+          float holoStrength = silverMask * uHoloIntensity * sweep;
+          vec3 silverRefract = mix(
+            litColor * (0.54 + 0.92 * rainbow),
+            litColor * 0.46 + rainbow * 0.64,
+            0.52
+          );
+          vec3 litSilver = mix(litColor, silverRefract, clamp(holoStrength * 0.88, 0.0, 0.86));
+
+          float silverSpec = pow(max(dot(N, H1), 0.0), 24.0) * 0.68 + pow(max(dot(N, H2), 0.0), 18.0) * 0.44 + pow(max(dot(N, H3), 0.0), 32.0) * 0.32;
+          litSilver += mix(vec3(0.97, 0.99, 1.0), rainbow, 0.50) * silverSpec * uSpecularIntensity * (0.24 + 0.76 * tilt) * 0.56;
+          litSilver += mix(vec3(0.86, 0.93, 1.0), rainbow, 0.58) * fresnel * 0.28;
+          litSilver = litSilver / (1.0 + max(litSilver - vec3(0.86), vec3(0.0)) * 0.65);
+          color = mix(color, litSilver, silverMask);
+        }
+
+        // 2) Anodized Red Prizm crosshatch metallic field + royal blue BUCKS ribbon
+        if (metalFieldMask > 0.005) {
+          // Subtle tinted metallic luster preserves vivid crimson red & deep royal blue without washing to rainbow white
+          float fieldEnergy = (0.34 * band1 + 0.26 * band2 + 0.58 * specBand) * (0.14 + 0.86 * tilt);
+          float isBlue = smoothstep(0.04, 0.22, baseColor.b - baseColor.r);
+          vec3 crimsonSheen = mix(vec3(1.0, 0.28, 0.22), rainbow, 0.36);
+          vec3 sapphireSheen = mix(vec3(0.32, 0.58, 1.0), rainbow, 0.34);
+          vec3 metalTint = mix(crimsonSheen, sapphireSheen, isBlue);
+
+          // Multiply subtle shimmer into the crosshatch luminance so micro-texture sparkles crisply
+          float fLuma = dot(baseColor, vec3(0.299, 0.587, 0.114));
+          vec3 litField = litColor + metalTint * (0.45 + 0.85 * fLuma) * fieldEnergy * uRedFoilIntensity * 0.44;
+          float fSpec = (pow(max(dot(N, H1), 0.0), 32.0) * 0.66 + pow(max(dot(N, H2), 0.0), 26.0) * 0.42) * uSpecularIntensity * (0.16 + 0.84 * tilt);
+          litField += mix(vec3(1.0, 0.86, 0.84), mix(vec3(0.86, 0.94, 1.0), rainbow, 0.45), max(isBlue, 0.35)) * fSpec * 0.36;
+          litField += mix(metalTint, rainbow, 0.42) * fresnel * 0.16;
+          litField = litField / (1.0 + max(litField - vec3(0.88), vec3(0.0)) * 0.45);
+          color = mix(color, litField, metalFieldMask);
+        }
+
+        // 3) Rainbow foil-stamped GIANNIS ANTETOKOUNMPO lettering & crisp silver BUCKS letters
+        if (textMask > 0.005) {
+          vec3 letterRainbow = redPrizmSpectrum(vUv.x * 2.15 + R.x * 1.65 - R.y * 0.80 + 0.12);
+          float lSweep = (0.38 + 0.62 * band1 + 0.55 * specBand) * (0.28 + 0.72 * tilt);
+          vec3 litText = mix(litColor, litColor * 0.42 + letterRainbow * 0.74, clamp(lSweep * uHoloIntensity * 0.88, 0.0, 0.86));
+          float lSpec = pow(max(dot(N, H1), 0.0), 22.0) * 0.72 + pow(max(dot(N, H2), 0.0), 18.0) * 0.48;
+          litText += mix(vec3(1.0), letterRainbow, 0.55) * lSpec * uSpecularIntensity * tilt * 0.42;
+          color = mix(color, litText, textMask);
+        }
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+  animatedShaders.push(mat);
+  return mat;
+}
+
+// Authentic 2025-26 Topps Chrome Black Refractor /299 shader
+// (deep liquid obsidian-chrome ribbons + gunmetal dotted halftone refraction + crimson logo + silver foil stamp)
+function createChromeBlackRefractorFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const holoIntensity = shaderCfg.holoIntensity ?? 0.94;
+  const specularIntensity = shaderCfg.specularIntensity ?? 0.92;
+  const gloss = shaderCfg.gloss ?? 0.16;
+  const rainbowScale = shaderCfg.rainbowScale ?? 1.36;
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uHoloIntensity: { value: holoIntensity },
+      uSpecularIntensity: { value: specularIntensity },
+      uGloss: { value: gloss },
+      uRainbowScale: { value: rainbowScale },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uHoloIntensity;
+      uniform float uSpecularIntensity;
+      uniform float uGloss;
+      uniform float uRainbowScale;
+      uniform float uTime;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      // Sleek Topps Chrome Black liquid rainbow spectrum (ice blue, violet, emerald, gold, magenta)
+      vec3 chromeBlackSpectrum(float t) {
+        vec3 a = vec3(0.50, 0.50, 0.54);
+        vec3 b = vec3(0.50, 0.48, 0.46);
+        vec3 c = vec3(1.0, 1.0, 1.0);
+        vec3 d = vec3(0.06, 0.38, 0.72);
+        vec3 raw = clamp(a + b * cos(6.2831853 * (c * t + d)), 0.0, 1.0);
+        float l = dot(raw, vec3(0.299, 0.587, 0.114));
+        return clamp(mix(vec3(l), raw, 1.36), 0.0, 1.0);
+      }
+
+      void main() {
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.75).rgb;
+        vec3 maskSample = texture2D(uFoilMask, vUv).rgb;
+        float chromeMask = smoothstep(0.05, 0.65, maskSample.r);
+        float redLogoMask = smoothstep(0.08, 0.65, maskSample.g) * (1.0 - chromeMask);
+        float stampMask = smoothstep(0.08, 0.62, maskSample.b);
+        float artMask = clamp(1.0 - chromeMask - redLogoMask - stampMask, 0.0, 1.0);
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 R = reflect(-V, N);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.58, 0.86));
+        vec3 L2 = normalize(vec3(0.66, -0.22, 0.72));
+        vec3 L3 = normalize(vec3(0.12, 0.86, 0.52));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float tilt = smoothstep(0.015, 0.30, 1.0 - ndotv);
+        float fresnel = pow(1.0 - ndotv, 2.5);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        float diffuse = 0.78 + 0.18 * ndotl1 + 0.05 * ndotl2;
+        vec3 litColor = baseColor * diffuse;
+        vec3 color = litColor;
+
+        // Crisp grounded satin finish on Scottie Barnes cutout & white/silver nameplate
+        if (artMask > 0.005) {
+          float artDiffuse = 0.76 + 0.16 * ndotl1 + 0.05 * ndotl2;
+          vec3 litArt = baseColor * artDiffuse;
+          float artLuma = dot(baseColor, vec3(0.299, 0.587, 0.114));
+          float hiGuard = smoothstep(0.92, 0.48, artLuma);
+          float artSpec = (pow(max(dot(N, H1), 0.0), 76.0) * 0.65 + pow(max(dot(N, H3), 0.0), 96.0) * 0.30) * uGloss * 0.36 * (0.14 + 0.86 * tilt) * hiGuard;
+          litArt += vec3(0.98, 0.99, 1.0) * (artSpec + fresnel * 0.02 * hiGuard);
+          litArt = litArt / (1.0 + max(litArt - vec3(0.86), vec3(0.0)) * 0.35);
+          color = mix(color, litArt, artMask);
+        }
+
+        // Smooth curved liquid refractor wave sweeping across obsidian chrome & halftone dots
+        float diagCoord = vUv.x * 0.86 + vUv.y * 0.50;
+        float waveWarp = sin(vUv.y * 4.4 + R.x * 2.3) * 0.12;
+        float phase = (diagCoord + waveWarp) * uRainbowScale + R.x * 1.48 - R.y * 0.68;
+        vec3 rainbow = chromeBlackSpectrum(phase);
+
+        float band1 = pow(clamp(sin((diagCoord * 1.85 + R.x * 1.62 - R.y * 0.72) * 3.1415926) * 0.5 + 0.5, 0.0, 1.0), 2.3);
+        float band2 = exp(-pow((fract((vUv.x * 0.42 - vUv.y * 0.78) * 0.58 - R.x * 0.48 + R.y * 0.40 + 0.55) - 0.5) * 4.2, 2.0)) * 0.62;
+        float specBand = pow(max(dot(N, H1), 0.0), 12.0) * 0.95 + pow(max(dot(N, H2), 0.0), 10.0) * 0.72;
+
+        // 1) Obsidian black & silver metallic Chrome Black refractor surface
+        if (chromeMask > 0.005) {
+          float cLuma = dot(baseColor, vec3(0.299, 0.587, 0.114));
+          // Preserve rich deep obsidian-black shadows head-on while letting metallic highlights explode into rainbow on tilt
+          float metalWeight = 0.24 + 0.76 * smoothstep(0.04, 0.62, cLuma);
+          float holoEnergy = (0.36 * band1 + 0.28 * band2 + 0.62 * specBand) * (0.12 + 0.88 * tilt) * uHoloIntensity;
+
+          vec3 chromeTint = mix(litColor * (0.58 + 0.96 * rainbow), litColor + rainbow * (0.44 * metalWeight + 0.10), 0.50);
+          vec3 litChrome = mix(litColor, chromeTint, clamp(holoEnergy * (0.58 + 0.42 * metalWeight), 0.0, 0.88));
+
+          // Liquid glass-chrome specular flash across glossy black curves
+          float chromeSpec = pow(max(dot(N, H1), 0.0), 30.0) * 0.78 + pow(max(dot(N, H2), 0.0), 22.0) * 0.50 + pow(max(dot(N, H3), 0.0), 40.0) * 0.34;
+          litChrome += mix(vec3(0.96, 0.98, 1.0), rainbow, 0.52) * chromeSpec * uSpecularIntensity * (0.18 + 0.82 * tilt) * 0.64;
+          litChrome += mix(vec3(0.84, 0.91, 1.0), rainbow, 0.56) * fresnel * 0.32;
+          litChrome = litChrome / (1.0 + max(litChrome - vec3(0.86), vec3(0.0)) * 0.62);
+          color = mix(color, litChrome, chromeMask);
+        }
+
+        // 2) Glossy metallic crimson Raptors logo
+        if (redLogoMask > 0.005) {
+          float rEnergy = (0.34 * band1 + 0.56 * specBand) * (0.16 + 0.84 * tilt);
+          vec3 rubyTint = mix(vec3(1.0, 0.24, 0.20), rainbow, 0.28);
+          vec3 litLogo = litColor + rubyTint * rEnergy * 0.34;
+          float rSpec = pow(max(dot(N, H1), 0.0), 28.0) * 0.65 * uSpecularIntensity * tilt;
+          litLogo += mix(vec3(1.0, 0.86, 0.84), rainbow, 0.35) * rSpec * 0.36;
+          color = mix(color, litLogo, redLogoMask);
+        }
+
+        // 3) Brushed platinum-silver Topps Chrome BLACK logo & 130/299 serial foil stamp
+        if (stampMask > 0.005) {
+          float sLuma = dot(baseColor, vec3(0.299, 0.587, 0.114));
+          float sBright = smoothstep(0.32, 0.80, sLuma);
+          float sEnergy = (0.38 * band1 + 0.65 * specBand) * (0.22 + 0.78 * tilt);
+          vec3 sTint = mix(vec3(0.98, 0.97, 0.92), rainbow, 0.40);
+          vec3 litStamp = mix(litColor, litColor * 0.60 + sTint * 0.56, clamp(sBright * sEnergy * 0.68, 0.0, 0.64));
+          litStamp += sTint * fresnel * sBright * 0.22;
+          color = mix(color, litStamp, stampMask);
+        }
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+  animatedShaders.push(mat);
+  return mat;
+}
+
+// Authentic 2020-21 Panini Donruss Optic My House! Holo shader
+// (liquid silver Optic Holo border/starburst/letters + anodized Suns orange comic halftone metallic field)
+function createOpticMyHouseFrontMaterial(frontTex, foilMaskTex, shaderCfg = {}) {
+  const holoIntensity = shaderCfg.holoIntensity ?? 0.96;
+  const orangeFoilIntensity = shaderCfg.orangeFoilIntensity ?? 0.64;
+  const specularIntensity = shaderCfg.specularIntensity ?? 0.92;
+  const gloss = shaderCfg.gloss ?? 0.16;
+  const rainbowScale = shaderCfg.rainbowScale ?? 1.34;
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uFrontMap: { value: frontTex },
+      uFoilMask: { value: foilMaskTex },
+      uHoloIntensity: { value: holoIntensity },
+      uOrangeFoilIntensity: { value: orangeFoilIntensity },
+      uSpecularIntensity: { value: specularIntensity },
+      uGloss: { value: gloss },
+      uRainbowScale: { value: rainbowScale },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uFrontMap;
+      uniform sampler2D uFoilMask;
+      uniform float uHoloIntensity;
+      uniform float uOrangeFoilIntensity;
+      uniform float uSpecularIntensity;
+      uniform float uGloss;
+      uniform float uRainbowScale;
+      uniform float uTime;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      // Vivid authentic Panini Donruss Optic Holo optical diffraction spectrum
+      vec3 opticHoloSpectrum(float t) {
+        vec3 a = vec3(0.51, 0.50, 0.53);
+        vec3 b = vec3(0.49, 0.50, 0.47);
+        vec3 c = vec3(1.0, 1.0, 1.0);
+        vec3 d = vec3(0.00, 0.34, 0.67);
+        vec3 raw = clamp(a + b * cos(6.2831853 * (c * t + d)), 0.0, 1.0);
+        float l = dot(raw, vec3(0.299, 0.587, 0.114));
+        return clamp(mix(vec3(l), raw, 1.42), 0.0, 1.0);
+      }
+
+      void main() {
+        vec3 baseColor = texture2D(uFrontMap, vUv, -0.75).rgb;
+        vec3 maskSample = texture2D(uFoilMask, vUv).rgb;
+        float letterMask = smoothstep(0.06, 0.62, maskSample.b);
+        float silverBase = smoothstep(0.05, 0.65, max(maskSample.r, maskSample.b));
+        float orangeFieldMask = smoothstep(0.06, 0.65, maskSample.g) * (1.0 - silverBase);
+        float artMask = clamp(1.0 - silverBase - orangeFieldMask, 0.0, 1.0);
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 R = reflect(-V, N);
+
+        vec3 L1 = normalize(vec3(-0.46, 0.58, 0.86));
+        vec3 L2 = normalize(vec3(0.66, -0.22, 0.72));
+        vec3 L3 = normalize(vec3(0.12, 0.84, 0.54));
+
+        float ndotv = clamp(dot(N, V), 0.0, 1.0);
+        float ndotl1 = max(dot(N, L1), 0.0);
+        float ndotl2 = max(dot(N, L2), 0.0);
+        float tilt = smoothstep(0.015, 0.30, 1.0 - ndotv);
+        float fresnel = pow(1.0 - ndotv, 2.5);
+
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        vec3 H3 = normalize(L3 + V);
+
+        float diffuse = 0.78 + 0.18 * ndotl1 + 0.05 * ndotl2;
+        vec3 litColor = baseColor * diffuse;
+        vec3 color = litColor;
+
+        // Grounded crisp satin chrome finish on Devin Booker cutout, black ink strokes & printed logos
+        if (artMask > 0.005) {
+          float artDiffuse = 0.76 + 0.16 * ndotl1 + 0.05 * ndotl2;
+          vec3 litArt = baseColor * artDiffuse;
+          float artLuma = dot(baseColor, vec3(0.299, 0.587, 0.114));
+          float hiGuard = smoothstep(0.94, 0.48, artLuma);
+          float artSpec = (pow(max(dot(N, H1), 0.0), 74.0) * 0.65 + pow(max(dot(N, H3), 0.0), 96.0) * 0.32) * uGloss * 0.40 * (0.16 + 0.84 * tilt) * hiGuard;
+          litArt += vec3(0.98, 0.99, 1.0) * (artSpec + fresnel * 0.025 * hiGuard);
+          litArt = litArt / (1.0 + max(litArt - vec3(0.86), vec3(0.0)) * 0.35);
+          color = mix(color, litArt, artMask);
+        }
+
+        // Smooth liquid Optic Holo diffraction waves (radial border energy + diagonal sweep)
+        float diagCoord = vUv.x * 0.82 + vUv.y * 0.58;
+        float crossCoord = vUv.x * 0.38 - vUv.y * 0.80;
+        float tiltDrive = R.x * 1.42 - R.y * 0.76;
+        float phase = diagCoord * uRainbowScale + tiltDrive + letterMask * 0.08 + 0.14;
+        float phaseCross = crossCoord * uRainbowScale * 1.12 - R.x * 0.94 + R.y * 1.20 + 0.46;
+        vec3 rainbow = mix(opticHoloSpectrum(phase), opticHoloSpectrum(phaseCross), 0.24);
+
+        float band1 = exp(-pow((fract(diagCoord * 0.64 + tiltDrive * 0.48 + 0.24) - 0.5) * 3.0, 2.0));
+        float band2 = exp(-pow((fract(crossCoord * 0.54 - R.x * 0.48 + R.y * 0.42 + 0.62) - 0.5) * 4.0, 2.0)) * 0.64;
+        float specBand = pow(max(dot(N, H1), 0.0), 10.0) * 0.92 + pow(max(dot(N, H2), 0.0), 9.0) * 0.68;
+
+        // 1) Pure Mirror Silver Optic Holo border, starburst, MY HOUSE! letters, light banner & logo rims
+        if (silverBase > 0.005) {
+          float letterPop = 1.0 + letterMask * 0.16;
+          float sweep = (0.26 + 0.72 * band1 + 0.35 * band2 + 0.52 * specBand) * (0.20 + 0.80 * tilt) * letterPop;
+          float holoStrength = silverBase * uHoloIntensity * sweep;
+          vec3 silverRefract = mix(
+            litColor * (0.54 + 0.94 * rainbow),
+            litColor * 0.45 + rainbow * 0.66,
+            0.52
+          );
+          vec3 litSilver = mix(litColor, silverRefract, clamp(holoStrength * 0.88, 0.0, 0.86));
+
+          float silverSpec = pow(max(dot(N, H1), 0.0), 24.0) * 0.70 + pow(max(dot(N, H2), 0.0), 18.0) * 0.46 + pow(max(dot(N, H3), 0.0), 32.0) * 0.32;
+          litSilver += mix(vec3(0.97, 0.99, 1.0), rainbow, 0.52) * silverSpec * uSpecularIntensity * (0.22 + 0.78 * tilt) * (0.56 + letterMask * 0.12);
+          litSilver += mix(vec3(0.86, 0.93, 1.0), rainbow, 0.58) * fresnel * 0.30;
+          litSilver = litSilver / (1.0 + max(litSilver - vec3(0.86), vec3(0.0)) * 0.65);
+          color = mix(color, litSilver, silverBase);
+        }
+
+        // 2) Anodized Metallic Suns Orange comic halftone field & solid orange inner frame
+        if (orangeFieldMask > 0.005) {
+          float fieldEnergy = (0.34 * band1 + 0.26 * band2 + 0.58 * specBand) * (0.14 + 0.86 * tilt);
+          vec3 orangeSheen = mix(vec3(1.0, 0.50, 0.16), rainbow, 0.38);
+          float fLuma = dot(baseColor, vec3(0.299, 0.587, 0.114));
+          vec3 litField = litColor + orangeSheen * (0.45 + 0.85 * fLuma) * fieldEnergy * uOrangeFoilIntensity * 0.44;
+          float fSpec = (pow(max(dot(N, H1), 0.0), 32.0) * 0.66 + pow(max(dot(N, H2), 0.0), 26.0) * 0.42) * uSpecularIntensity * (0.16 + 0.84 * tilt);
+          litField += mix(vec3(1.0, 0.90, 0.80), rainbow, 0.44) * fSpec * 0.36;
+          litField += mix(orangeSheen, rainbow, 0.42) * fresnel * 0.16;
+          litField = litField / (1.0 + max(litField - vec3(0.88), vec3(0.0)) * 0.45);
+          color = mix(color, litField, orangeFieldMask);
+        }
+
+        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }
+    `,
+  });
+  animatedShaders.push(mat);
+  return mat;
+}
+
 function createFrontMaterialForCard(frontTex, foilMaskTex, shaderCfg = {}) {
+  if (shaderCfg.type === 'optic_my_house') {
+    return createOpticMyHouseFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  }
+  if (shaderCfg.type === 'chrome_black_refractor') {
+    return createChromeBlackRefractorFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  }
+  if (shaderCfg.type === 'red_prizm') {
+    return createRedPrizmFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  }
+  if (shaderCfg.type === 'comic_court') {
+    return createComicCourtFrontMaterial(frontTex, foilMaskTex, shaderCfg);
+  }
   if (shaderCfg.type === 'glitter_border') {
     return createGlitterBorderFrontMaterial(frontTex, foilMaskTex, shaderCfg);
   }
