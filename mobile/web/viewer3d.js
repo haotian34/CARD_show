@@ -2742,12 +2742,30 @@ function createPsaLabelMaterial(labelTex, holoRect) {
   });
 }
 
-function createAcrylicChassisMaterial() {
+function createAcrylicChassisMaterial(slabCfg) {
+  const bevelS = 0.010;
+  const halfW = slabCfg.width / 2;
+  const halfH = slabCfg.height / 2;
+  const cardHolePad = 0.024;
+  const labelHolePad = 0.018;
+  const cardHoleHalfW = slabCfg.cardWidth / 2 + cardHolePad;
+  const cardHoleHalfH = slabCfg.cardHeight / 2 + cardHolePad;
+  const labelHoleHalfW = slabCfg.labelWidth / 2 + labelHolePad;
+  const labelHoleHalfH = slabCfg.labelHeight / 2 + labelHolePad;
+  const dividerY = (slabCfg.cardCenterY + cardHoleHalfH + (slabCfg.labelCenterY - labelHoleHalfH)) * 0.5 + 0.012;
+
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: true,
     side: THREE.FrontSide,
-    uniforms: {},
+    uniforms: {
+      uOuterHalf: { value: new THREE.Vector2(halfW + bevelS, halfH + bevelS) },
+      uOuterRadius: { value: (slabCfg.cornerRadius || 0.085) + bevelS },
+      uCardHole: { value: new THREE.Vector4(cardHoleHalfW, cardHoleHalfH, 0.0, slabCfg.cardCenterY) },
+      uLabelHole: { value: new THREE.Vector4(labelHoleHalfW, labelHoleHalfH, 0.0, slabCfg.labelCenterY) },
+      uDividerY: { value: dividerY },
+      uSlabHalfThick: { value: slabCfg.thickness * 0.5 },
+    },
     vertexShader: /* glsl */ `
       varying vec3 vWorldNormal;
       varying vec3 vWorldPos;
@@ -2764,49 +2782,266 @@ function createAcrylicChassisMaterial() {
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform vec2 uOuterHalf;
+      uniform float uOuterRadius;
+      uniform vec4 uCardHole;
+      uniform vec4 uLabelHole;
+      uniform float uDividerY;
+      uniform float uSlabHalfThick;
+
       varying vec3 vWorldNormal;
       varying vec3 vWorldPos;
       varying vec3 vLocalPos;
       varying vec3 vLocalNormal;
 
-      float microFrost(vec2 p) {
-        return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453);
+      float hash21(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      float valueNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+      }
+
+      float sdRoundBox(vec2 p, vec2 b, float r) {
+        vec2 q = abs(p) - b + vec2(r);
+        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+      }
+
+      float sdSegment(vec2 p, vec2 a, vec2 b) {
+        vec2 pa = p - a;
+        vec2 ba = b - a;
+        float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+        return length(pa - ba * h);
+      }
+
+      float gaussianBand(float x, float center, float halfWidth) {
+        float t = (x - center) / max(halfWidth, 1e-5);
+        return exp(-t * t);
+      }
+
+      float boxPulse(float x, float lo, float hi, float soft) {
+        return smoothstep(lo - soft, lo + soft, x) * (1.0 - smoothstep(hi - soft, hi + soft, x));
+      }
+
+      float embossPsaMark(vec2 uv) {
+        // Subtle italicized "PSA" molded mark in bottom-right margin
+        vec2 p = vec2(uv.x - uv.y * 0.22, uv.y);
+        float d = 10.0;
+        // P
+        d = min(d, sdSegment(p, vec2(-0.78, -0.45), vec2(-0.78, 0.45)));
+        d = min(d, sdSegment(p, vec2(-0.78, 0.45), vec2(-0.38, 0.45)));
+        d = min(d, sdSegment(p, vec2(-0.38, 0.45), vec2(-0.34, 0.22)));
+        d = min(d, sdSegment(p, vec2(-0.34, 0.22), vec2(-0.40, 0.02)));
+        d = min(d, sdSegment(p, vec2(-0.40, 0.02), vec2(-0.78, 0.02)));
+        // S
+        d = min(d, sdSegment(p, vec2(0.20, 0.42), vec2(-0.14, 0.45)));
+        d = min(d, sdSegment(p, vec2(-0.14, 0.45), vec2(-0.20, 0.14)));
+        d = min(d, sdSegment(p, vec2(-0.20, 0.14), vec2(0.18, -0.04)));
+        d = min(d, sdSegment(p, vec2(0.18, -0.04), vec2(0.14, -0.42)));
+        d = min(d, sdSegment(p, vec2(0.14, -0.42), vec2(-0.22, -0.44)));
+        // A
+        d = min(d, sdSegment(p, vec2(0.32, -0.45), vec2(0.56, 0.45)));
+        d = min(d, sdSegment(p, vec2(0.56, 0.45), vec2(0.80, -0.45)));
+        d = min(d, sdSegment(p, vec2(0.41, -0.10), vec2(0.71, -0.10)));
+        return 1.0 - smoothstep(0.055, 0.135, d);
+      }
+
+      float embossMoldNum(vec2 p) {
+        // Subtle "11" cavity mark molded in bottom-left margin
+        float d = 10.0;
+        d = min(d, sdSegment(p, vec2(-0.28, -0.42), vec2(-0.28, 0.42)));
+        d = min(d, sdSegment(p, vec2(-0.42, 0.25), vec2(-0.28, 0.42)));
+        d = min(d, sdSegment(p, vec2(0.26, -0.42), vec2(0.26, 0.42)));
+        d = min(d, sdSegment(p, vec2(0.12, 0.25), vec2(0.26, 0.42)));
+        return 1.0 - smoothstep(0.06, 0.15, d);
       }
 
       void main() {
-        vec3 N = normalize(vWorldNormal);
+        vec2 p = vLocalPos.xy;
+        vec3 baseN = normalize(vWorldNormal);
         vec3 V = normalize(cameraPosition - vWorldPos);
+        float ndotv = clamp(abs(dot(baseN, V)), 0.0, 1.0);
+        float fresnel = pow(max(1.0 - ndotv, 0.0), 2.15);
 
-        vec3 L1 = normalize(vec3(-0.5, 0.65, 0.85));
-        vec3 L2 = normalize(vec3(0.7, -0.25, 0.68));
-        vec3 L3 = normalize(vec3(0.1, 0.88, -0.45));
+        float isSideOrBevel = 1.0 - smoothstep(0.62, 0.94, abs(vLocalNormal.z));
+        float isFrontFace = smoothstep(0.008, 0.04, vLocalPos.z);
 
-        float ndotv = abs(dot(N, V));
-        float fresnel = pow(1.0 - clamp(ndotv, 0.0, 1.0), 2.1);
+        // Exact signed distances to outer silhouette, card hole, and label hole
+        float dOuter = sdRoundBox(p, uOuterHalf, uOuterRadius);
+        float outerIn = max(-dOuter, 0.0);
 
+        float dCard = sdRoundBox(p - vec2(uCardHole.z, uCardHole.w), uCardHole.xy, 0.012);
+        float dLabel = sdRoundBox(p - vec2(uLabelHole.z, uLabelHole.w), uLabelHole.xy, 0.012);
+        float cardOut = max(dCard, 0.0);
+        float labelOut = max(dLabel, 0.0);
+
+        // Corner proximity boosts milky scattering where orthogonal walls/welds overlap
+        float outerCornerX = smoothstep(uOuterHalf.x - 0.34, uOuterHalf.x - 0.05, abs(p.x));
+        float outerCornerY = smoothstep(uOuterHalf.y - 0.34, uOuterHalf.y - 0.05, abs(p.y));
+        float outerCorner = outerCornerX * outerCornerY;
+
+        vec2 cp = abs(p - vec2(uCardHole.z, uCardHole.w));
+        float cardCorner = smoothstep(uCardHole.x - 0.16, uCardHole.x + 0.01, cp.x) *
+                           smoothstep(uCardHole.y - 0.16, uCardHole.y + 0.01, cp.y);
+
+        vec2 lp = abs(p - vec2(uLabelHole.z, uLabelHole.w));
+        float labelCorner = smoothstep(uLabelHole.x - 0.16, uLabelHole.x + 0.01, lp.x) *
+                            smoothstep(uLabelHole.y - 0.16, uLabelHole.y + 0.01, lp.y);
+
+        // Structural zones (matching real PSA polycarbonate ultrasonic slab cross-section)
+        float outerRimLip = 1.0 - smoothstep(0.010, 0.025, outerIn);
+        float outerClearTrough = boxPulse(outerIn, 0.020, 0.048, 0.008);
+        float weldBand = boxPulse(outerIn, 0.048, 0.122, 0.010);
+        float weldOuterRidge = gaussianBand(outerIn, 0.052, 0.010);
+        float weldInnerRidge = gaussianBand(outerIn, 0.118, 0.011);
+        float weldInnerShadow = gaussianBand(outerIn, 0.132, 0.010);
+
+        // Raised inner card-well retaining rail (0.044 wide, frames the recessed air-gap moat)
+        float cardRail = boxPulse(cardOut, 0.0, 0.044, 0.006);
+        float cardRailInnerLip = gaussianBand(cardOut, 0.005, 0.008);
+        float cardRailOuterRidge = gaussianBand(cardOut, 0.041, 0.009);
+        float cardRailShadow = gaussianBand(cardOut, 0.053, 0.010);
+
+        // Raised inner label-well retaining rail (0.036 wide)
+        float labelRail = boxPulse(labelOut, 0.0, 0.036, 0.006);
+        float labelRailInnerLip = gaussianBand(labelOut, 0.005, 0.007);
+        float labelRailOuterRidge = gaussianBand(labelOut, 0.033, 0.008);
+        float labelRailShadow = gaussianBand(labelOut, 0.044, 0.009);
+
+        // Horizontal ultrasonic divider rib between label well and card well
+        float inDividerSpan = 1.0 - smoothstep(uOuterHalf.x - 0.126, uOuterHalf.x - 0.104, abs(p.x));
+        float divDist = abs(p.y - uDividerY);
+        float dividerBody = (1.0 - smoothstep(0.028, 0.040, divDist)) * inDividerSpan;
+        float dividerRidges = (gaussianBand(p.y, uDividerY + 0.031, 0.008) +
+                               gaussianBand(p.y, uDividerY - 0.031, 0.008)) * inDividerSpan;
+        float dividerCenterChannel = gaussianBand(p.y, uDividerY, 0.012) * inDividerSpan;
+        float dividerShadow = (gaussianBand(p.y, uDividerY + 0.046, 0.009) +
+                               gaussianBand(p.y, uDividerY - 0.046, 0.009)) * inDividerSpan;
+
+        // Multi-scale molded micro-frost stipple (finer in weld seam, satin in flat field)
+        float fineSpeck = hash21(floor(p * 180.0 + vLocalPos.z * 95.0)) - 0.5;
+        float satinNoise = valueNoise(p * 48.0 + vec2(vLocalPos.z * 14.0)) - 0.5;
+        float weldStipple = (valueNoise(vec2(p.x * 95.0, p.y * 95.0)) - 0.5) * 0.65 + fineSpeck * 0.55;
+        float weldBandsTex = sin(outerIn * 210.0) * 0.5 + 0.5;
+
+        // Analytical height gradient for subtle 3D catch-light on molded ribs and weld edges
+        float ridgeGradScale = (1.0 - isSideOrBevel) * 0.28;
+        vec2 nGrad = vec2(0.0);
+        if (abs(vLocalNormal.z) > 0.5) {
+          float dxEdge = abs(p.x) - uOuterHalf.x;
+          float dyEdge = abs(p.y) - uOuterHalf.y;
+          float onSide = step(dyEdge, dxEdge);
+          nGrad += vec2(sign(p.x) * onSide, sign(p.y) * (1.0 - onSide)) * (weldOuterRidge - weldInnerRidge) * 0.65;
+          nGrad.y += ((p.y - uDividerY) / max(divDist, 0.008)) * dividerRidges * 0.72;
+        }
+        vec3 N = normalize(baseN + vec3(nGrad * ridgeGradScale, 0.0));
+
+        // Neutral daylight studio rig (avoids artificial blue cast)
+        vec3 L1 = normalize(vec3(-0.48, 0.64, 0.84));
+        vec3 L2 = normalize(vec3(0.68, -0.20, 0.70));
+        vec3 L3 = normalize(vec3(0.05, 0.90, -0.42));
         vec3 H1 = normalize(L1 + V);
         vec3 H2 = normalize(L2 + V);
         vec3 H3 = normalize(L3 + V);
 
-        float isSideOrBevel = 1.0 - smoothstep(0.65, 0.96, abs(vLocalNormal.z));
-        float grain = (microFrost(floor(vLocalPos.xy * 115.0 + vLocalPos.z * 82.0)) - 0.5) * 0.038;
+        float diff = 0.64 + 0.20 * max(dot(N, L1), 0.0) + 0.11 * max(dot(N, L2), 0.0) + 0.08 * max(dot(N, L3), 0.0);
+        float verticalTone = 0.95 + 0.08 * clamp(p.y / uOuterHalf.y, -1.0, 1.0);
+        diff *= verticalTone;
 
-        // Balanced clear PSA polycarbonate with gentle frosted-white sheen and weld edge
-        vec3 flatBase = vec3(0.58, 0.62, 0.68);
-        vec3 edgeBase = vec3(0.73, 0.78, 0.84);
-        vec3 base = mix(flatBase, edgeBase, isSideOrBevel) + grain;
+        // Subtle molded embossed marks on front bottom satin margin only
+        float embossHighlight = 0.0;
+        float embossShadow = 0.0;
+        if (isFrontFace > 0.1 && isSideOrBevel < 0.25) {
+          vec2 psaPos = (p - vec2(uOuterHalf.x - 0.34, -uOuterHalf.y + 0.225)) / vec2(0.115, 0.072);
+          float inPsa = step(abs(psaPos.x), 1.15) * step(abs(psaPos.y), 1.0);
+          if (inPsa > 0.5) {
+            float m = embossPsaMark(psaPos);
+            float mUp = embossPsaMark(psaPos + vec2(0.06, -0.09));
+            embossHighlight += m * isFrontFace * 0.15;
+            embossShadow += max(mUp - m, 0.0) * isFrontFace * 0.12;
+          }
+          vec2 numPos = (p - vec2(-uOuterHalf.x + 0.32, -uOuterHalf.y + 0.225)) / vec2(0.080, 0.062);
+          float inNum = step(abs(numPos.x), 1.1) * step(abs(numPos.y), 1.0);
+          if (inNum > 0.5) {
+            float n = embossMoldNum(numPos);
+            float nUp = embossMoldNum(numPos + vec2(0.08, -0.10));
+            embossHighlight += n * isFrontFace * 0.14;
+            embossShadow += max(nUp - n, 0.0) * isFrontFace * 0.10;
+          }
+        }
 
-        float diff = 0.52 + 0.26 * max(dot(N, L1), 0.0) + 0.16 * max(dot(N, L2), 0.0) + 0.10 * max(dot(N, L3), 0.0);
-        vec3 color = base * diff;
+        // Compose overlap/frosted-white weight vs transparent single-wall satin field
+        float overlapMask = clamp(
+          weldBand * (0.72 + 0.24 * weldBandsTex + 0.16 * outerCorner) +
+          cardRail * (0.82 + 0.16 * cardCorner) +
+          labelRail * (0.76 + 0.16 * labelCorner) +
+          dividerBody * (0.70 - 0.20 * dividerCenterChannel),
+          0.0,
+          1.0
+        );
+        float ridgeBoost = clamp(
+          weldOuterRidge * 0.72 +
+          weldInnerRidge * 0.80 +
+          cardRailInnerLip * 0.88 +
+          cardRailOuterRidge * 0.62 +
+          labelRailInnerLip * 0.80 +
+          labelRailOuterRidge * 0.58 +
+          dividerRidges * 0.72 +
+          outerRimLip * 0.52,
+          0.0,
+          1.0
+        );
+        float shadowTrough = clamp(
+          outerClearTrough * 0.58 +
+          weldInnerShadow * 0.34 +
+          cardRailShadow * 0.44 +
+          labelRailShadow * 0.36 +
+          dividerShadow * 0.32,
+          0.0,
+          1.0
+        );
 
-        float spec1 = pow(max(dot(N, H1), 0.0), 52.0) * 0.60;
-        float spec2 = pow(max(dot(N, H2), 0.0), 36.0) * 0.28;
-        float spec3 = pow(max(dot(N, H3), 0.0), 44.0) * 0.22;
-        color += vec3(0.92, 0.95, 1.0) * (spec1 + spec2 + spec3);
-        color += vec3(0.84, 0.90, 0.97) * fresnel * (0.25 + 0.30 * isSideOrBevel);
+        // Single-wall flat polycarbonate is neutral translucent frosted gray-silver (NOT slate blue!)
+        vec3 satinCol = vec3(0.84, 0.85, 0.86) + vec3(satinNoise * 0.048 + fineSpeck * 0.032);
+        vec3 troughCol = vec3(0.50, 0.52, 0.55);
+        // Overlapping welds, rails, tabs & sidewalls scatter neutral creamy/cool frosted white
+        vec3 overlapCol = vec3(0.92, 0.93, 0.94) + vec3(weldStipple * 0.055);
+        vec3 ridgeCol = vec3(0.96, 0.97, 0.98);
+        vec3 sideCol = vec3(0.89, 0.90, 0.92) + vec3(fineSpeck * 0.025);
 
-        float alpha = mix(0.30, 0.58, isSideOrBevel) + fresnel * 0.24 + spec1 * 0.18;
-        alpha = clamp(alpha, 0.24, 0.82);
+        vec3 baseCol = mix(satinCol, troughCol, shadowTrough * 0.68);
+        baseCol = mix(baseCol, overlapCol, overlapMask * 0.88);
+        baseCol = mix(baseCol, ridgeCol, ridgeBoost * 0.72);
+        baseCol = mix(baseCol, sideCol, isSideOrBevel);
+        baseCol = clamp(baseCol + vec3(embossHighlight - embossShadow), 0.0, 1.0);
+
+        vec3 color = baseCol * diff;
+
+        // Subtle crisp glossy highlights on bevels, weld ridges, and tilted planes
+        float specSharp = pow(max(dot(N, H1), 0.0), 76.0) * 0.48 +
+                          pow(max(dot(N, H2), 0.0), 48.0) * 0.24 +
+                          pow(max(dot(N, H3), 0.0), 56.0) * 0.16;
+        float specBroad = pow(max(dot(N, H1), 0.0), 20.0) * 0.10;
+        float edgeSheen = fresnel * (0.20 + 0.34 * isSideOrBevel + 0.18 * ridgeBoost);
+        color += vec3(0.98, 0.99, 1.0) * (specSharp + specBroad + edgeSheen * 0.52);
+
+        // Alpha encodes optical thickness: transparent single-wall satin field vs milky white overlap
+        float flatAlpha = 0.165 + satinNoise * 0.018 + fineSpeck * 0.012;
+        flatAlpha = mix(flatAlpha, 0.115, shadowTrough * 0.62);
+        float weldAndRailAlpha = mix(flatAlpha, 0.47 + 0.08 * outerCorner + weldStipple * 0.032, overlapMask);
+        float ridgeAlpha = mix(weldAndRailAlpha, 0.72, ridgeBoost * 0.68);
+        float sideAlpha = 0.54 + 0.18 * fresnel;
+
+        float alpha = mix(ridgeAlpha, sideAlpha, isSideOrBevel);
+        alpha += fresnel * (0.14 + 0.12 * overlapMask) + specSharp * 0.16 + embossHighlight * 0.12;
+        alpha = clamp(alpha, 0.10, 0.86);
 
         gl_FragColor = vec4(clamp(color, 0.0, 1.0), alpha);
       }
@@ -2817,6 +3052,11 @@ function createAcrylicChassisMaterial() {
 function createAcrylicGlassPlateMaterial(slabCfg) {
   const halfW = slabCfg.width / 2;
   const halfH = slabCfg.height / 2;
+  const cardHolePad = 0.024;
+  const labelHolePad = 0.018;
+  const dividerY =
+    (slabCfg.cardCenterY + (slabCfg.cardHeight / 2 + cardHolePad) +
+      (slabCfg.labelCenterY - (slabCfg.labelHeight / 2 + labelHolePad))) * 0.5 + 0.012;
 
   return new THREE.ShaderMaterial({
     transparent: true,
@@ -2824,12 +3064,14 @@ function createAcrylicGlassPlateMaterial(slabCfg) {
     side: THREE.FrontSide,
     uniforms: {
       uSlabHalfSize: { value: new THREE.Vector2(halfW, halfH) },
+      uOuterRadius: { value: (slabCfg.cornerRadius || 0.085) + 0.008 },
       uCardBox: {
         value: new THREE.Vector4(slabCfg.cardWidth / 2, slabCfg.cardHeight / 2, 0.0, slabCfg.cardCenterY),
       },
       uLabelBox: {
         value: new THREE.Vector4(slabCfg.labelWidth / 2, slabCfg.labelHeight / 2, 0.0, slabCfg.labelCenterY),
       },
+      uDividerY: { value: dividerY },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -2848,8 +3090,10 @@ function createAcrylicGlassPlateMaterial(slabCfg) {
     `,
     fragmentShader: /* glsl */ `
       uniform vec2 uSlabHalfSize;
+      uniform float uOuterRadius;
       uniform vec4 uCardBox;
       uniform vec4 uLabelBox;
+      uniform float uDividerY;
 
       varying vec2 vUv;
       varying vec2 vLocalXY;
@@ -2859,6 +3103,11 @@ function createAcrylicGlassPlateMaterial(slabCfg) {
       float sdBox(vec2 p, vec2 b) {
         vec2 d = abs(p) - b;
         return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+      }
+
+      float sdRoundBox(vec2 p, vec2 b, float r) {
+        vec2 q = abs(p) - b + vec2(r);
+        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
       }
 
       void main() {
@@ -2871,46 +3120,46 @@ function createAcrylicGlassPlateMaterial(slabCfg) {
         vec3 H2 = normalize(L2 + V);
 
         float ndotv = clamp(dot(N, V), 0.0, 1.0);
-        float fresnel = pow(1.0 - ndotv, 2.8);
+        float fresnel = pow(max(1.0 - ndotv, 0.0), 3.0);
 
         vec3 R = reflect(-V, N);
         float diag = (vUv.x * 0.85 + vUv.y * 0.55) + R.x * 0.65 - R.y * 0.45;
-        float glassStreak1 = exp(-pow((fract(diag * 0.55 + 0.15) - 0.5) * 8.4, 2.0)) * 0.15;
-        float glassStreak2 = exp(-pow((fract(diag * 0.55 + 0.58) - 0.5) * 15.0, 2.0)) * 0.08;
-        float tiltMask = smoothstep(0.04, 0.36, 1.0 - ndotv) * 0.82 + 0.10;
+        float glassStreak1 = exp(-pow((fract(diag * 0.55 + 0.15) - 0.5) * 9.0, 2.0)) * 0.13;
+        float glassStreak2 = exp(-pow((fract(diag * 0.55 + 0.58) - 0.5) * 16.0, 2.0)) * 0.07;
+        float tiltMask = smoothstep(0.05, 0.36, 1.0 - ndotv) * 0.82 + 0.06;
 
-        // Keep straight-on view clear over card & PSA label while preserving subtle glass sheen
+        // Straight-on view stays crystal-clear over card & PSA label
         float dCardRaw = sdBox(vLocalXY - vec2(uCardBox.z, uCardBox.w), uCardBox.xy);
         float dLabelRaw = sdBox(vLocalXY - vec2(uLabelBox.z, uLabelBox.w), uLabelBox.xy);
-        float overContent = 1.0 - smoothstep(-0.04, 0.04, min(dCardRaw, dLabelRaw));
-        float contentClear = mix(1.0, 0.34 + 0.66 * smoothstep(0.07, 0.36, 1.0 - ndotv), overContent);
+        float overContent = 1.0 - smoothstep(-0.03, 0.035, min(dCardRaw, dLabelRaw));
+        float contentClear = mix(1.0, 0.24 + 0.76 * smoothstep(0.09, 0.38, 1.0 - ndotv), overContent);
 
-        float spec = (pow(max(dot(N, H1), 0.0), 96.0) * 0.42 + pow(max(dot(N, H2), 0.0), 64.0) * 0.18) * contentClear;
+        float spec = (pow(max(dot(N, H1), 0.0), 104.0) * 0.38 + pow(max(dot(N, H2), 0.0), 70.0) * 0.16) * contentClear;
 
-        float dOuter = sdBox(vLocalXY, uSlabHalfSize - vec2(0.055));
-        float outerRidge = exp(-pow(abs(dOuter) / 0.013, 2.0)) * 0.36;
+        // Crisp glossy outer shell step lines offset in Z for real 3D parallax over the chassis
+        float dOuter = sdRoundBox(vLocalXY, uSlabHalfSize - vec2(0.004), uOuterRadius);
+        float outerGlint = exp(-pow(abs(dOuter + 0.008) / 0.009, 2.0)) * 0.46;
+        float outerWeldLine = exp(-pow(abs(dOuter + 0.048) / 0.008, 2.0)) * 0.28;
+        float innerWeldLine = exp(-pow(abs(dOuter + 0.118) / 0.009, 2.0)) * 0.24;
 
-        float dOuter2 = sdBox(vLocalXY, uSlabHalfSize - vec2(0.115));
-        float innerWeldLine = exp(-pow(abs(dOuter2) / 0.010, 2.0)) * 0.20;
+        float dCard = sdRoundBox(vLocalXY - vec2(uCardBox.z, uCardBox.w), uCardBox.xy + vec2(0.028), 0.014);
+        float cardRim = exp(-pow(abs(dCard) / 0.010, 2.0)) * 0.36;
 
-        float dCard = sdBox(vLocalXY - vec2(uCardBox.z, uCardBox.w), uCardBox.xy + vec2(0.028));
-        float cardRim = exp(-pow(abs(dCard) / 0.014, 2.0)) * 0.42;
+        float dLabel = sdRoundBox(vLocalXY - vec2(uLabelBox.z, uLabelBox.w), uLabelBox.xy + vec2(0.021), 0.013);
+        float labelRim = exp(-pow(abs(dLabel) / 0.009, 2.0)) * 0.30;
 
-        float dLabel = sdBox(vLocalXY - vec2(uLabelBox.z, uLabelBox.w), uLabelBox.xy + vec2(0.020));
-        float labelRim = exp(-pow(abs(dLabel) / 0.012, 2.0)) * 0.35;
+        float divEdge = abs(abs(vLocalXY.y - uDividerY) - 0.031);
+        float inSlabX = 1.0 - smoothstep(uSlabHalfSize.x - 0.125, uSlabHalfSize.x - 0.105, abs(vLocalXY.x));
+        float dividerGroove = exp(-pow(divEdge / 0.009, 2.0)) * inSlabX * 0.24;
 
-        float divY = abs(vLocalXY.y - 1.33);
-        float inSlabX = step(abs(vLocalXY.x), uSlabHalfSize.x - 0.12);
-        float dividerGroove = exp(-pow(divY / 0.014, 2.0)) * inSlabX * 0.29;
+        float ridges = clamp(outerGlint + outerWeldLine + innerWeldLine + cardRim + labelRim + dividerGroove, 0.0, 1.0);
+        float ridgeLight = ridges * (0.42 + 0.56 * max(dot(N, H1), 0.0) + 0.38 * fresnel);
 
-        float ridges = clamp(outerRidge + innerWeldLine + cardRim + labelRim + dividerGroove, 0.0, 1.0);
-        float ridgeLight = ridges * (0.44 + 0.52 * max(dot(N, H1), 0.0) + 0.38 * fresnel);
+        float baseClear = mix(0.016, 0.006, overContent);
+        float glassAlpha = baseClear + (glassStreak1 + glassStreak2) * tiltMask * contentClear + spec * 0.44 + fresnel * 0.16 + ridgeLight * 0.34;
+        glassAlpha = clamp(glassAlpha, 0.0, 0.58);
 
-        float baseClear = mix(0.032, 0.010, overContent);
-        float glassAlpha = baseClear + (glassStreak1 + glassStreak2) * tiltMask * contentClear + spec * 0.48 + fresnel * 0.20 + ridgeLight * 0.40;
-        glassAlpha = clamp(glassAlpha, 0.0, 0.62);
-
-        vec3 glassColor = vec3(0.90, 0.94, 0.99) * (0.85 + 0.24 * spec) + vec3(0.83, 0.89, 0.98) * ridgeLight * 0.32;
+        vec3 glassColor = vec3(0.96, 0.97, 0.99) * (0.90 + 0.16 * spec) + vec3(0.92, 0.94, 0.97) * ridgeLight * 0.20;
         gl_FragColor = vec4(clamp(glassColor, 0.0, 1.0), glassAlpha);
       }
     `,
@@ -2946,18 +3195,43 @@ function createDiamondCardWellHolePath(cx, cy, width, height, cornerNotch = 0.09
   return hole;
 }
 
-function createOneTouchAcrylicChassisMaterial() {
+function createOneTouchAcrylicChassisMaterial(slabCfg) {
+  const bevelS = 0.009;
+  const halfW = slabCfg.width / 2;
+  const halfH = slabCfg.height / 2;
+  const isVertical = slabCfg.height > slabCfg.width;
+  const cardCx = slabCfg.cardCenterX ?? (isVertical ? 0.0 : -0.14);
+  const cardCy = slabCfg.cardCenterY ?? (isVertical ? -0.14 : 0.0);
+  const cardHoleHalfW = (slabCfg.cardWidth + 0.046) / 2;
+  const cardHoleHalfH = (slabCfg.cardHeight + 0.046) / 2;
+  const magX = slabCfg.magnetX ?? (isVertical ? 0.0 : halfW - 0.30);
+  const magY = slabCfg.magnetY ?? (isVertical ? halfH - 0.30 : 0.0);
+  const magR = slabCfg.magnetRadius ?? 0.155;
+  const hinge1 = isVertical ? new THREE.Vector2(-0.90, -halfH + 0.12) : new THREE.Vector2(-halfW + 0.12, -0.90);
+  const hinge2 = isVertical ? new THREE.Vector2(0.90, -halfH + 0.12) : new THREE.Vector2(-halfW + 0.12, 0.90);
+  const hingeHalf = isVertical ? new THREE.Vector2(0.145, 0.064) : new THREE.Vector2(0.064, 0.145);
+
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.FrontSide,
-    uniforms: {},
+    uniforms: {
+      uOuterHalf: { value: new THREE.Vector2(halfW + bevelS, halfH + bevelS) },
+      uOuterRadius: { value: (slabCfg.cornerRadius ?? 0.065) + bevelS },
+      uCardHole: { value: new THREE.Vector4(cardHoleHalfW, cardHoleHalfH, cardCx, cardCy) },
+      uMagnet: { value: new THREE.Vector3(magX, magY, magR) },
+      uHinge1: { value: hinge1 },
+      uHinge2: { value: hinge2 },
+      uHingeHalf: { value: hingeHalf },
+    },
     vertexShader: /* glsl */ `
       varying vec3 vWorldNormal;
       varying vec3 vWorldPos;
+      varying vec3 vLocalPos;
       varying vec3 vLocalNormal;
 
       void main() {
+        vLocalPos = position;
         vLocalNormal = normal;
         vec4 worldPosition = modelMatrix * vec4(position, 1.0);
         vWorldPos = worldPosition.xyz;
@@ -2966,43 +3240,162 @@ function createOneTouchAcrylicChassisMaterial() {
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform vec2 uOuterHalf;
+      uniform float uOuterRadius;
+      uniform vec4 uCardHole;
+      uniform vec3 uMagnet;
+      uniform vec2 uHinge1;
+      uniform vec2 uHinge2;
+      uniform vec2 uHingeHalf;
+
       varying vec3 vWorldNormal;
       varying vec3 vWorldPos;
+      varying vec3 vLocalPos;
       varying vec3 vLocalNormal;
 
+      float hash21(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      float sdBox(vec2 p, vec2 b) {
+        vec2 d = abs(p) - b;
+        return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+      }
+
+      float sdRoundBox(vec2 p, vec2 b, float r) {
+        vec2 q = abs(p) - b + vec2(r);
+        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+      }
+
+      float sdDiamondWell(vec2 p, vec4 cardHole) {
+        vec2 q = abs(p - vec2(cardHole.z, cardHole.w));
+        float dRect = sdBox(q, cardHole.xy);
+        vec2 qc = q - vec2(cardHole.x - 0.014, cardHole.y - 0.014);
+        vec2 qrot = vec2(qc.x + qc.y, qc.x - qc.y) * 0.70710678;
+        float dPocket = sdBox(qrot, vec2(0.047, 0.047));
+        return min(dRect, dPocket);
+      }
+
+      float gaussianBand(float x, float center, float halfWidth) {
+        float t = (x - center) / max(halfWidth, 1e-5);
+        return exp(-t * t);
+      }
+
+      float boxPulse(float x, float lo, float hi, float soft) {
+        return smoothstep(lo - soft, lo + soft, x) * (1.0 - smoothstep(hi - soft, hi + soft, x));
+      }
+
       void main() {
+        vec2 p = vLocalPos.xy;
         vec3 N = normalize(vWorldNormal);
         vec3 V = normalize(cameraPosition - vWorldPos);
+        float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float fresnel = pow(max(1.0 - ndotv, 0.0), 2.35);
 
-        vec3 L1 = normalize(vec3(-0.5, 0.65, 0.85));
-        vec3 L2 = normalize(vec3(0.7, -0.25, 0.68));
-        vec3 L3 = normalize(vec3(0.1, 0.88, -0.45));
+        float isSideOrBevel = 1.0 - smoothstep(0.64, 0.95, abs(vLocalNormal.z));
 
-        float ndotv = abs(dot(N, V));
-        float fresnel = pow(1.0 - clamp(ndotv, 0.0, 1.0), 2.4);
+        // Distances from thick crystal outer perimeter, diamond-cut card well, magnet socket, and hinge nests
+        float dOuter = sdRoundBox(p, uOuterHalf, uOuterRadius);
+        float outerIn = max(-dOuter, 0.0);
 
+        float dWell = sdDiamondWell(p, uCardHole);
+        float wellOut = max(dWell, 0.0);
+
+        float dMag = length(p - uMagnet.xy) - uMagnet.z;
+        float dHinge = min(sdBox(p - uHinge1, uHingeHalf), sdBox(p - uHinge2, uHingeHalf));
+
+        // Structural optical zones (crystal clear flat face vs frosted-white overlapping walls/steps)
+        float outerChamfer = 1.0 - smoothstep(0.010, 0.024, outerIn);
+        float outerClearSlot = boxPulse(outerIn, 0.020, 0.044, 0.007);
+        float outerStepFlange = boxPulse(outerIn, 0.044, 0.092, 0.009);
+        float outerStepOuterRidge = gaussianBand(outerIn, 0.048, 0.009);
+        float outerStepInnerRidge = gaussianBand(outerIn, 0.089, 0.010);
+
+        float cornerGlow = smoothstep(uOuterHalf.x - 0.28, uOuterHalf.x - 0.03, abs(p.x)) *
+                           smoothstep(uOuterHalf.y - 0.28, uOuterHalf.y - 0.03, abs(p.y));
+
+        // Card-well retaining lip wrapping tightly around the 45-deg diamond corner pockets
+        float wellLip = boxPulse(wellOut, 0.0, 0.038, 0.006);
+        float wellInnerEdge = gaussianBand(wellOut, 0.004, 0.007);
+        float wellOuterEdge = gaussianBand(wellOut, 0.035, 0.008);
+        float wellShadowSlot = gaussianBand(wellOut, 0.046, 0.009);
+
+        // Frosted-white cylindrical magnet socket collar & subtle hinge interlock cavities
+        float magCollar = boxPulse(dMag, -0.006, 0.056, 0.008);
+        float magOuterRidge = gaussianBand(dMag, 0.050, 0.009);
+        float magInnerRidge = gaussianBand(dMag, 0.004, 0.007);
+        float hingeSocket = boxPulse(dHinge, -0.022, 0.028, 0.008);
+        float hingeRim = gaussianBand(dHinge, 0.012, 0.008);
+
+        // Sidewall midplane parting line where the two magnetic halves meet
+        float partingLine = gaussianBand(vLocalPos.z, 0.0, 0.010) * isSideOrBevel;
+
+        float fineFrost = (hash21(floor(p * 175.0 + vLocalPos.z * 90.0)) - 0.5) * 0.028;
+
+        // Neutral crystal studio lighting (clean cool-white acrylic, no dull blue-grey slab look)
+        vec3 L1 = normalize(vec3(-0.48, 0.64, 0.85));
+        vec3 L2 = normalize(vec3(0.68, -0.22, 0.70));
+        vec3 L3 = normalize(vec3(0.08, 0.88, -0.44));
         vec3 H1 = normalize(L1 + V);
         vec3 H2 = normalize(L2 + V);
         vec3 H3 = normalize(L3 + V);
 
-        float isSideOrBevel = 1.0 - smoothstep(0.68, 0.96, abs(vLocalNormal.z));
+        float diff = 0.66 + 0.19 * max(dot(N, L1), 0.0) + 0.11 * max(dot(N, L2), 0.0) + 0.08 * max(dot(N, L3), 0.0);
 
-        // Crystal-clear optical acrylic (cool glassy depth, zero milky chalky whiteness)
-        vec3 flatBase = vec3(0.40, 0.45, 0.52);
-        vec3 edgeBase = vec3(0.56, 0.62, 0.70);
-        vec3 base = mix(flatBase, edgeBase, isSideOrBevel);
+        float overlapMask = clamp(
+          outerStepFlange * (0.72 + 0.22 * cornerGlow) +
+          wellLip * 0.86 +
+          magCollar * 0.84 +
+          hingeSocket * 0.52,
+          0.0,
+          1.0
+        );
+        float ridgeBoost = clamp(
+          outerChamfer * 0.68 +
+          outerStepOuterRidge * 0.76 +
+          outerStepInnerRidge * 0.62 +
+          wellInnerEdge * 0.90 +
+          wellOuterEdge * 0.64 +
+          magOuterRidge * 0.72 +
+          magInnerRidge * 0.82 +
+          hingeRim * 0.50 +
+          partingLine * 0.68,
+          0.0,
+          1.0
+        );
+        float shadowTrough = clamp(outerClearSlot * 0.66 + wellShadowSlot * 0.44, 0.0, 1.0);
 
-        float diff = 0.46 + 0.24 * max(dot(N, L1), 0.0) + 0.14 * max(dot(N, L2), 0.0) + 0.08 * max(dot(N, L3), 0.0);
-        vec3 color = base * diff;
+        // Crystal-clear acrylic field stays bright-neutral and very transparent
+        vec3 clearCol = vec3(0.84, 0.86, 0.89);
+        vec3 troughCol = vec3(0.46, 0.49, 0.54);
+        // Overlapping thick walls, diamond pocket rims & magnet socket scatter crisp frosted white
+        vec3 overlapCol = vec3(0.93, 0.94, 0.96) + vec3(fineFrost);
+        vec3 ridgeCol = vec3(0.97, 0.98, 1.0);
+        vec3 sideCol = vec3(0.90, 0.92, 0.95) + vec3(fineFrost * 0.7);
 
-        float spec1 = pow(max(dot(N, H1), 0.0), 68.0) * 0.42;
-        float spec2 = pow(max(dot(N, H2), 0.0), 46.0) * 0.20;
-        float spec3 = pow(max(dot(N, H3), 0.0), 54.0) * 0.16;
-        color += vec3(0.86, 0.91, 0.98) * (spec1 + spec2 + spec3);
-        color += vec3(0.76, 0.84, 0.94) * fresnel * (0.18 + 0.26 * isSideOrBevel);
+        vec3 baseCol = mix(clearCol, troughCol, shadowTrough * 0.70);
+        baseCol = mix(baseCol, overlapCol, overlapMask * 0.88);
+        baseCol = mix(baseCol, ridgeCol, ridgeBoost * 0.74);
+        baseCol = mix(baseCol, sideCol, isSideOrBevel);
 
-        float alpha = mix(0.18, 0.44, isSideOrBevel) + fresnel * 0.22 + spec1 * 0.18;
-        alpha = clamp(alpha, 0.14, 0.72);
+        vec3 color = baseCol * diff;
+
+        float spec1 = pow(max(dot(N, H1), 0.0), 82.0) * 0.52;
+        float spec2 = pow(max(dot(N, H2), 0.0), 50.0) * 0.24;
+        float spec3 = pow(max(dot(N, H3), 0.0), 60.0) * 0.18;
+        color += vec3(0.98, 0.99, 1.0) * (spec1 + spec2 + spec3);
+        color += vec3(0.93, 0.95, 0.99) * fresnel * (0.20 + 0.34 * isSideOrBevel + 0.16 * ridgeBoost);
+
+        // Clearer than PSA in the flat body (~0.105), distinctly milky white at overlapping rims (~0.38..0.72)
+        float flatAlpha = 0.105;
+        flatAlpha = mix(flatAlpha, 0.075, shadowTrough * 0.65);
+        float overlapAlpha = mix(flatAlpha, 0.39 + 0.07 * cornerGlow + fineFrost * 0.5, overlapMask);
+        float ridgeAlpha = mix(overlapAlpha, 0.68, ridgeBoost * 0.68);
+        float sideAlpha = 0.46 + 0.22 * fresnel + 0.18 * partingLine;
+
+        float alpha = mix(ridgeAlpha, sideAlpha, isSideOrBevel);
+        alpha += fresnel * (0.14 + 0.12 * overlapMask) + spec1 * 0.18;
+        alpha = clamp(alpha, 0.06, 0.82);
 
         gl_FragColor = vec4(clamp(color, 0.0, 1.0), alpha);
       }
@@ -3017,6 +3410,8 @@ function createOneTouchGlassPlateMaterial(slabCfg, flipX = false) {
   const xSign = flipX ? -1.0 : 1.0;
   const cardCx = (slabCfg.cardCenterX ?? (isVertical ? 0.0 : -0.14)) * xSign;
   const cardCy = slabCfg.cardCenterY ?? (isVertical ? -0.14 : 0.0);
+  const cardHoleHalfW = (slabCfg.cardWidth + 0.046) / 2;
+  const cardHoleHalfH = (slabCfg.cardHeight + 0.046) / 2;
   const magX = (slabCfg.magnetX ?? (isVertical ? 0.0 : halfW - 0.30)) * xSign;
   const magY = slabCfg.magnetY ?? (isVertical ? halfH - 0.30 : 0.0);
   const magR = slabCfg.magnetRadius ?? 0.155;
@@ -3027,8 +3422,12 @@ function createOneTouchGlassPlateMaterial(slabCfg, flipX = false) {
     side: THREE.FrontSide,
     uniforms: {
       uSlabHalfSize: { value: new THREE.Vector2(halfW, halfH) },
+      uOuterRadius: { value: (slabCfg.cornerRadius ?? 0.065) + 0.008 },
       uCardBox: {
         value: new THREE.Vector4(slabCfg.cardWidth / 2, slabCfg.cardHeight / 2, cardCx, cardCy),
+      },
+      uCardHole: {
+        value: new THREE.Vector4(cardHoleHalfW, cardHoleHalfH, cardCx, cardCy),
       },
       uMagnet: { value: new THREE.Vector3(magX, magY, magR) },
     },
@@ -3049,7 +3448,9 @@ function createOneTouchGlassPlateMaterial(slabCfg, flipX = false) {
     `,
     fragmentShader: /* glsl */ `
       uniform vec2 uSlabHalfSize;
+      uniform float uOuterRadius;
       uniform vec4 uCardBox;
+      uniform vec4 uCardHole;
       uniform vec3 uMagnet;
 
       varying vec2 vUv;
@@ -3062,6 +3463,20 @@ function createOneTouchGlassPlateMaterial(slabCfg, flipX = false) {
         return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
       }
 
+      float sdRoundBox(vec2 p, vec2 b, float r) {
+        vec2 q = abs(p) - b + vec2(r);
+        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+      }
+
+      float sdDiamondWell(vec2 p, vec4 cardHole) {
+        vec2 q = abs(p - vec2(cardHole.z, cardHole.w));
+        float dRect = sdBox(q, cardHole.xy);
+        vec2 qc = q - vec2(cardHole.x - 0.014, cardHole.y - 0.014);
+        vec2 qrot = vec2(qc.x + qc.y, qc.x - qc.y) * 0.70710678;
+        float dPocket = sdBox(qrot, vec2(0.047, 0.047));
+        return min(dRect, dPocket);
+      }
+
       void main() {
         vec3 N = normalize(vWorldNormal);
         vec3 V = normalize(cameraPosition - vWorldPos);
@@ -3072,43 +3487,41 @@ function createOneTouchGlassPlateMaterial(slabCfg, flipX = false) {
         vec3 H2 = normalize(L2 + V);
 
         float ndotv = clamp(dot(N, V), 0.0, 1.0);
-        float fresnel = pow(1.0 - ndotv, 2.8);
+        float fresnel = pow(max(1.0 - ndotv, 0.0), 3.0);
 
-        // Ultra-clear optical acrylic over card center; restrained glass reflection on tilt (never milky white)
+        // Crystal-clear UV acrylic window over the card; soft glassy streak when tilted
         vec3 R = reflect(-V, N);
         float diag = (vUv.x * 0.85 + vUv.y * 0.55) + R.x * 0.72 - R.y * 0.45;
         float glassStreak1 = exp(-pow((fract(diag * 0.52 + 0.14) - 0.5) * 9.5, 2.0)) * 0.11;
         float glassStreak2 = exp(-pow((fract(diag * 0.52 + 0.57) - 0.5) * 16.0, 2.0)) * 0.055;
-        float tiltMask = smoothstep(0.05, 0.38, 1.0 - ndotv) * 0.85 + 0.06;
+        float tiltMask = smoothstep(0.05, 0.38, 1.0 - ndotv) * 0.85 + 0.05;
 
-        // Suppress specular glare directly over the inner card when looking nearly straight-on
         float dCardRaw = sdBox(vLocalXY - vec2(uCardBox.z, uCardBox.w), uCardBox.xy);
-        float overCard = 1.0 - smoothstep(-0.04, 0.04, dCardRaw);
-        float cardClearFactor = mix(1.0, 0.22 + 0.78 * smoothstep(0.08, 0.38, 1.0 - ndotv), overCard);
+        float overCard = 1.0 - smoothstep(-0.035, 0.035, dCardRaw);
+        float cardClearFactor = mix(1.0, 0.20 + 0.80 * smoothstep(0.09, 0.38, 1.0 - ndotv), overCard);
 
-        float spec = (pow(max(dot(N, H1), 0.0), 110.0) * 0.32 + pow(max(dot(N, H2), 0.0), 76.0) * 0.14) * cardClearFactor;
+        float spec = (pow(max(dot(N, H1), 0.0), 112.0) * 0.34 + pow(max(dot(N, H2), 0.0), 76.0) * 0.14) * cardClearFactor;
 
-        // Subtle crisp optical refraction lines along outer crystal edge, card well, and magnet ring
-        float dOuter = sdBox(vLocalXY, uSlabHalfSize - vec2(0.042));
-        float outerRidge = exp(-pow(abs(dOuter) / 0.014, 2.0)) * 0.34;
+        // Crisp outer crystal bevel, stepped nesting line, diamond-pocket card well rim, and magnet ring
+        float dOuter = sdRoundBox(vLocalXY, uSlabHalfSize - vec2(0.004), uOuterRadius);
+        float outerGlint = exp(-pow(abs(dOuter + 0.008) / 0.009, 2.0)) * 0.44;
+        float outerStep = exp(-pow(abs(dOuter + 0.048) / 0.009, 2.0)) * 0.26;
+        float innerBevel = exp(-pow(abs(dOuter + 0.089) / 0.009, 2.0)) * 0.20;
 
-        float dOuter2 = sdBox(vLocalXY, uSlabHalfSize - vec2(0.105));
-        float innerBevel = exp(-pow(abs(dOuter2) / 0.011, 2.0)) * 0.16;
+        float dWell = sdDiamondWell(vLocalXY, uCardHole);
+        float cardRim = exp(-pow(abs(dWell - 0.006) / 0.010, 2.0)) * 0.36;
 
-        float dCard = sdBox(vLocalXY - vec2(uCardBox.z, uCardBox.w), uCardBox.xy + vec2(0.030));
-        float cardRim = exp(-pow(abs(dCard) / 0.014, 2.0)) * 0.36;
+        float dMag = abs(length(vLocalXY - uMagnet.xy) - (uMagnet.z + 0.048));
+        float magRing = exp(-pow(dMag / 0.010, 2.0)) * 0.30;
 
-        float dMag = abs(length(vLocalXY - uMagnet.xy) - (uMagnet.z + 0.030));
-        float magRing = exp(-pow(dMag / 0.013, 2.0)) * 0.30;
+        float ridges = clamp(outerGlint + outerStep + innerBevel + cardRim + magRing, 0.0, 1.0);
+        float ridgeLight = ridges * (0.42 + 0.56 * max(dot(N, H1), 0.0) + 0.36 * fresnel);
 
-        float ridges = clamp(outerRidge + innerBevel + cardRim + magRing, 0.0, 1.0);
-        float ridgeLight = ridges * (0.40 + 0.45 * max(dot(N, H1), 0.0) + 0.35 * fresnel);
-
-        float baseClear = mix(0.022, 0.006, overCard);
-        float glassAlpha = baseClear + (glassStreak1 + glassStreak2) * tiltMask * cardClearFactor + spec * 0.42 + fresnel * 0.16 + ridgeLight * 0.34;
+        float baseClear = mix(0.012, 0.005, overCard);
+        float glassAlpha = baseClear + (glassStreak1 + glassStreak2) * tiltMask * cardClearFactor + spec * 0.40 + fresnel * 0.15 + ridgeLight * 0.32;
         glassAlpha = clamp(glassAlpha, 0.0, 0.54);
 
-        vec3 glassColor = vec3(0.84, 0.89, 0.96) * (0.82 + 0.22 * spec) + vec3(0.76, 0.84, 0.94) * ridgeLight * 0.28;
+        vec3 glassColor = vec3(0.95, 0.97, 1.0) * (0.90 + 0.16 * spec) + vec3(0.92, 0.95, 0.98) * ridgeLight * 0.20;
         gl_FragColor = vec4(clamp(glassColor, 0.0, 1.0), glassAlpha);
       }
     `,
@@ -3371,7 +3784,7 @@ function createPaniniOneTouchAssembly(card, textures) {
   });
   chassisGeom.translate(0, 0, -coreDepth / 2);
 
-  const chassisMat = createOneTouchAcrylicChassisMaterial();
+  const chassisMat = createOneTouchAcrylicChassisMaterial(s);
   const chassisMesh = new THREE.Mesh(chassisGeom, chassisMat);
   chassisMesh.renderOrder = 1;
   root.add(chassisMesh);
@@ -3382,9 +3795,9 @@ function createPaniniOneTouchAssembly(card, textures) {
   const seamPts = seamShape.getPoints(48).map((p) => new THREE.Vector3(p.x, p.y, 0));
   const seamGeom = new THREE.BufferGeometry().setFromPoints(seamPts);
   const seamMat = new THREE.LineBasicMaterial({
-    color: 0xb4c6dc,
+    color: 0xeaf0f6,
     transparent: true,
-    opacity: 0.26,
+    opacity: 0.46,
   });
   const seamLoop = new THREE.LineLoop(seamGeom, seamMat);
   seamLoop.renderOrder = 2;
@@ -3392,11 +3805,11 @@ function createPaniniOneTouchAssembly(card, textures) {
 
   // 4) Dual interlock hinge posts (bottom rim for vertical One-Touch, left rim for horizontal One-Touch)
   const hingeMat = new THREE.MeshPhysicalMaterial({
-    color: 0xaab8cc,
+    color: 0xebeff4,
     transparent: true,
-    opacity: 0.22,
-    roughness: 0.24,
-    metalness: 0.04,
+    opacity: 0.46,
+    roughness: 0.34,
+    metalness: 0.02,
   });
   if (isVertical) {
     const hingeGeom = new THREE.BoxGeometry(0.26, 0.10, s.thickness * 0.56);
@@ -3434,11 +3847,11 @@ function createPaniniOneTouchAssembly(card, textures) {
   root.add(magnetMesh);
   meshes.push(magnetMesh);
 
-  const socketGeom = new THREE.RingGeometry(magR + 0.006, magR + 0.032, 36);
+  const socketGeom = new THREE.RingGeometry(magR + 0.006, magR + 0.036, 36);
   const socketMat = new THREE.MeshBasicMaterial({
-    color: 0xaab8cc,
+    color: 0xeff2f6,
     transparent: true,
-    opacity: 0.22,
+    opacity: 0.44,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
@@ -3680,18 +4093,18 @@ function createPsaSlabAssembly(card, textures) {
   });
   chassisGeom.translate(0, 0, -coreDepth / 2);
 
-  const chassisMat = createAcrylicChassisMaterial();
+  const chassisMat = createAcrylicChassisMaterial(s);
   const chassisMesh = new THREE.Mesh(chassisGeom, chassisMat);
   chassisMesh.renderOrder = 1;
   root.add(chassisMesh);
   meshes.push(chassisMesh);
 
   const tabMat = new THREE.MeshPhysicalMaterial({
-    color: 0xc8d4e4,
+    color: 0xeef1f5,
     transparent: true,
-    opacity: 0.36,
-    roughness: 0.25,
-    metalness: 0.04,
+    opacity: 0.62,
+    roughness: 0.36,
+    metalness: 0.02,
   });
   const tabDepth = s.thickness * 0.42;
   const horizTabGeom = new THREE.BoxGeometry(0.11, 0.022, tabDepth);
